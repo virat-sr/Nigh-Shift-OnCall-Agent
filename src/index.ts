@@ -1,0 +1,307 @@
+/**
+ * NightShift On-Call — Autonomous Overnight CI Guardian + Code Health Agent
+ *
+ * Priority loop:
+ *   HIGH: Check CI for failures → diagnose → fix via Tirion → validate → commit
+ *   LOW:  Process SonarQube backlog → fix via Tirion → validate → commit
+ *
+ * Checkpoints after every action. Kill and restart = resume from where we left off.
+ */
+import { createOmega, runAgent } from "@omega/core";
+import { config } from "./config.js";
+import { log } from "./tools/logger.js";
+
+/** Extract text from agent result.content (may be string or ContentPart[]) */
+function textOf(content: unknown): string {
+  if (typeof content === "string") return content;
+  if (Array.isArray(content)) return content.map((p: any) => p.text ?? "").join("");
+  return String(content ?? "");
+}
+import { loadState, checkpoint, getNextPending, addIssues, markFixed, markSkipped, type RunState, type Issue } from "./tools/state.js";
+import { getSonarIssues, getSonarMetrics } from "./tools/sonarqube.js";
+import { watcherAgent } from "./agents/watcher.js";
+import { fixerAgent } from "./agents/fixer.js";
+import { reporterAgent } from "./agents/reporter.js";
+import { writeFileSync } from "node:fs";
+
+// --- Graceful shutdown ---
+let running = true;
+let state: RunState;
+
+function shutdown(signal: string) {
+  log("INFO", `Received ${signal}, checkpointing and exiting...`);
+  running = false;
+  if (state) checkpoint(state);
+}
+process.on("SIGINT", () => shutdown("SIGINT"));
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+
+// --- Main loop ---
+
+async function scanSonarBacklog(state: RunState): Promise<number> {
+  log("INFO", "Scanning SonarQube for issues...");
+  const issues = await getSonarIssues(1, 100);
+  const added = addIssues(state, issues);
+  if (added > 0) {
+    log("INFO", `Added ${added} new SonarQube issues to queue (total: ${state.issues.length})`);
+  }
+  return added;
+}
+
+async function handleCIFailures(state: RunState): Promise<number> {
+  log("INFO", "Checking CI for failures...");
+  try {
+    const result = await runAgent(
+      watcherAgent,
+      `Check for CI failures since: ${state.ciCheckedAt ?? state.startedAt}. Return JSON array of failures.`,
+    );
+
+    state.ciCheckedAt = new Date().toISOString();
+    checkpoint(state);
+
+    // Parse watcher's response for failure info
+    const content = textOf(result.content);
+    let failures: Array<{ runId: number; diagnosis: string }> = [];
+    try {
+      // Try to extract JSON from the response
+      const match = content.match(/\[[\s\S]*\]/);
+      if (match) failures = JSON.parse(match[0]);
+    } catch {
+      // Not JSON — no failures or couldn't parse
+    }
+
+    if (failures.length === 0) {
+      log("INFO", "No CI failures found");
+      return 0;
+    }
+
+    log("WARN", `Found ${failures.length} CI failure(s)!`);
+
+    for (const failure of failures) {
+      if (!running) break;
+
+      const issueId = `ci-${failure.runId}`;
+      // Skip if already processed
+      if (state.issues.some(i => i.id === issueId)) continue;
+
+      const issue: Issue = {
+        id: issueId,
+        source: "ci_failure",
+        message: failure.diagnosis,
+        severity: "BLOCKER",
+        status: "in_progress",
+      };
+      state.issues.push(issue);
+
+      log("INFO", `Fixing CI failure: ${failure.diagnosis.slice(0, 100)}`);
+
+      try {
+        const fixResult = await runAgent(
+          fixerAgent,
+          `Fix this CI failure:\n${failure.diagnosis}\n\nUse fix_with_tirion to implement the fix, then commit if successful.`,
+        );
+
+        const output = textOf(fixResult.content);
+        if (output.toLowerCase().includes("skip") || output.toLowerCase().includes("fail")) {
+          markSkipped(state, issueId, output.slice(0, 200));
+          log("SKIP", `CI fix skipped: ${issueId}`);
+        } else {
+          markFixed(state, issueId);
+          log("FIX", `CI fix applied: ${issueId}`);
+        }
+      } catch (err) {
+        markSkipped(state, issueId, String(err));
+        log("ERROR", `CI fix error: ${err}`);
+      }
+
+      checkpoint(state);
+    }
+
+    return failures.length;
+  } catch (err) {
+    log("ERROR", `CI check failed: ${err}`);
+    return 0;
+  }
+}
+
+async function fixNextSonarIssue(state: RunState): Promise<boolean> {
+  const issue = getNextPending(state);
+  if (!issue) return false;
+
+  issue.status = "in_progress";
+  log("INFO", `Fixing: [${issue.severity}] ${issue.rule ?? "unknown"} in ${issue.file ?? "unknown"}:${issue.line ?? "?"} — ${issue.message.slice(0, 80)}`);
+
+  try {
+    const prompt = issue.rule
+      ? `Fix SonarQube issue ${issue.rule} in file ${issue.file} at line ${issue.line}: ${issue.message}`
+      : `Fix this issue: ${issue.message}`;
+
+    const result = await runAgent(
+      fixerAgent,
+      `Fix this code quality issue:\n${prompt}\n\nUse fix_with_tirion to implement the fix. If successful, commit with message "fix(${issue.rule ?? "quality"}): ${issue.message.slice(0, 60)}". If Tirion can't fix it, report that it was skipped.`,
+    );
+
+    const output = textOf(result.content);
+    if (output.toLowerCase().includes("skip") || output.toLowerCase().includes("fail") || output.toLowerCase().includes("could not")) {
+      markSkipped(state, issue.id, output.slice(0, 200));
+      log("SKIP", `Skipped: ${issue.id} — ${output.slice(0, 100)}`);
+    } else {
+      markFixed(state, issue.id);
+      log("FIX", `Fixed: ${issue.id}`);
+    }
+  } catch (err) {
+    markSkipped(state, issue.id, String(err));
+    log("ERROR", `Fix error for ${issue.id}: ${err}`);
+  }
+
+  checkpoint(state);
+  return true;
+}
+
+async function generateReport(state: RunState): Promise<void> {
+  log("INFO", "Generating morning report...");
+
+  const fixed = state.issues.filter(i => i.status === "fixed");
+  const skipped = state.issues.filter(i => i.status === "skipped");
+  const pending = state.issues.filter(i => i.status === "pending");
+  const ciFixed = fixed.filter(i => i.source === "ci_failure");
+  const sonarFixed = fixed.filter(i => i.source === "sonarqube");
+
+  const stateJson = JSON.stringify({
+    runId: state.runId,
+    duration: `${state.startedAt} → ${new Date().toISOString()}`,
+    summary: { total: state.issues.length, fixed: fixed.length, skipped: skipped.length, pending: pending.length },
+    ciFailuresFixed: ciFixed.length,
+    sonarIssuesFixed: sonarFixed.length,
+    metricsBefore: state.metrics.before,
+  }, null, 2);
+
+  try {
+    const result = await runAgent(reporterAgent, stateJson);
+    const report = textOf(result.content) || "Report generation failed.";
+    writeFileSync("morning-report.md", report);
+    log("INFO", "Morning report written to morning-report.md");
+  } catch (err) {
+    // Fallback: write a basic report without the agent
+    const report = `# NightShift Morning Report
+
+**Run:** ${state.runId}
+**Duration:** ${state.startedAt} → ${new Date().toISOString()}
+
+## Summary
+- **Fixed:** ${fixed.length} issues
+- **Skipped:** ${skipped.length} issues
+- **Remaining:** ${pending.length} issues
+
+### CI Failures Handled: ${ciFixed.length}
+${ciFixed.map(i => `- ✅ ${i.message.slice(0, 80)}`).join("\n") || "None"}
+
+### Code Quality Fixes: ${sonarFixed.length}
+${sonarFixed.map(i => `- ✅ [${i.severity}] ${i.rule}: ${i.message.slice(0, 60)}`).join("\n") || "None"}
+
+### Skipped (needs human attention): ${skipped.length}
+${skipped.map(i => `- ⚠️ [${i.severity}] ${i.message.slice(0, 60)} — ${i.skipReason?.slice(0, 40) ?? "unknown"}`).join("\n") || "None"}
+`;
+    writeFileSync("morning-report.md", report);
+    log("WARN", `Reporter agent failed (${err}), wrote fallback report`);
+  }
+}
+
+// --- Entry point ---
+
+async function main() {
+  log("INFO", "=== NightShift On-Call Agent Starting ===");
+  log("INFO", `Target repo: ${config.githubRepo}`);
+  log("INFO", `Cycle interval: ${config.cycleIntervalMs / 1000}s`);
+
+  // Load or init state (pull-the-plug safe)
+  state = loadState();
+
+  // Capture baseline metrics on first run
+  if (!state.metrics.before) {
+    try {
+      state.metrics.before = await getSonarMetrics();
+      log("INFO", `Baseline metrics: ${JSON.stringify(state.metrics.before)}`);
+      checkpoint(state);
+    } catch (err) {
+      log("WARN", `Could not get baseline metrics: ${err}`);
+    }
+  }
+
+  // Initial SonarQube scan to populate the queue
+  if (state.issues.filter(i => i.source === "sonarqube").length === 0) {
+    await scanSonarBacklog(state);
+    checkpoint(state);
+  }
+
+  log("INFO", `Queue: ${state.issues.filter(i => i.status === "pending").length} pending issues`);
+  log("INFO", "Entering main loop. Kill with Ctrl+C to checkpoint and exit.\n");
+
+  let cycleCount = 0;
+
+  while (running) {
+    cycleCount++;
+    const cycleStart = Date.now();
+    log("INFO", `--- Cycle ${cycleCount} ---`);
+
+    // HIGH PRIORITY: Check CI failures
+    if (running) {
+      await handleCIFailures(state);
+    }
+
+    // LOW PRIORITY: Fix next SonarQube issue
+    if (running) {
+      const hadWork = await fixNextSonarIssue(state);
+      if (!hadWork) {
+        // Try fetching more issues
+        const added = await scanSonarBacklog(state);
+        if (added === 0) {
+          log("INFO", "No more issues to process. Waiting for CI failures...");
+        }
+      }
+    }
+
+    // Stats
+    const fixed = state.issues.filter(i => i.status === "fixed").length;
+    const skipped = state.issues.filter(i => i.status === "skipped").length;
+    const pending = state.issues.filter(i => i.status === "pending").length;
+    log("INFO", `Progress: ${fixed} fixed, ${skipped} skipped, ${pending} pending | unflushed: ${state.unflushedFixes}`);
+
+    // Sleep until next cycle
+    if (running) {
+      const elapsed = Date.now() - cycleStart;
+      const sleepMs = Math.max(0, config.cycleIntervalMs - elapsed);
+      log("INFO", `Sleeping ${Math.round(sleepMs / 1000)}s until next cycle...\n`);
+      await new Promise<void>(resolve => {
+        const timer = setTimeout(resolve, sleepMs);
+        // Allow interrupt during sleep
+        const checkStop = setInterval(() => {
+          if (!running) {
+            clearTimeout(timer);
+            clearInterval(checkStop);
+            resolve();
+          }
+        }, 1000);
+      });
+    }
+  }
+
+  // Final report
+  await generateReport(state);
+
+  // Capture final metrics
+  try {
+    state.metrics.after = await getSonarMetrics();
+    checkpoint(state);
+  } catch {
+    // ok
+  }
+
+  log("INFO", "=== NightShift On-Call Agent Stopped ===");
+}
+
+main().catch(err => {
+  log("ERROR", `Fatal: ${err}`);
+  if (state) checkpoint(state);
+  process.exit(1);
+});
