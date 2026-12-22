@@ -36,23 +36,25 @@ const headline = (d: ReportData) =>
 
 const slackEsc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-function slackGroups<T extends { severity: string }>(items: T[], render: (i: T) => string, budget: number): { blocks: unknown[]; shown: number } {
+/** One section per severity, split into more sections when a group passes Slack's 3000-char limit. Lists everything. */
+function slackGroups<T extends { severity: string }>(items: T[], render: (i: T) => string): unknown[] {
   const blocks: unknown[] = [];
-  let shown = 0;
   for (const s of Object.keys(SEV)) {
     const group = items.filter(i => i.severity === s);
-    if (!group.length || shown >= budget) continue;
-    const take = group.slice(0, Math.max(1, budget - shown));
-    shown += take.length;
-    let text = `*${sev(s).emoji}  ${sev(s).label}*  ·  ${group.length}\n` + take.map(render).join("\n");
-    if (take.length < group.length) text += `\n_…and ${group.length - take.length} more_`;
-    blocks.push({ type: "section", text: { type: "mrkdwn", text: text.slice(0, 2990) } });
+    if (!group.length) continue;
+    let text = `*${sev(s).emoji}  ${sev(s).label}*  ·  ${group.length}`;
+    for (const line of group.map(render)) {
+      if (text.length + line.length + 1 > 2900) { blocks.push({ type: "section", text: { type: "mrkdwn", text } }); text = ""; }
+      text += (text ? "\n" : "") + line;
+    }
+    if (text) blocks.push({ type: "section", text: { type: "mrkdwn", text } });
   }
-  return { blocks, shown };
+  return blocks;
 }
 
 export function slackBlocks(d: ReportData): { text: string; blocks: unknown[] } {
   const c = d.counts;
+  const commit = (sha?: string) => sha ? (d.repo ? `<https://github.com/${d.repo}/commit/${sha}|${sha}>` : `\`${sha}\``) : "";
   const blocks: unknown[] = [
     { type: "header", text: { type: "plain_text", text: "🌙  NightShift morning report", emoji: true } },
     { type: "context", elements: [{ type: "mrkdwn",
@@ -76,29 +78,16 @@ export function slackBlocks(d: ReportData): { text: string; blocks: unknown[] } 
   if (d.fixed.length) {
     blocks.push({ type: "divider" }, { type: "section", text: { type: "mrkdwn", text: `*✅  What got fixed*  (${d.fixed.length})` } });
     const groups = groupItems(d.fixed);
-    const g = slackGroups(groups, (gr: Group) => {
+    blocks.push(...slackGroups(groups, (gr: Group) => {
       const n = gr.items.length;
-      const where = n === 1
-        ? `\`${slackEsc(shortPath(gr.items[0].file))}\`${gr.items[0].sha ? `  ·  commit \`${gr.items[0].sha}\`` : ""}`
-        : `${n} places: ${gr.items.slice(0, 3).map(i => `\`${slackEsc(shortPath(i.file))}\``).join(", ")}${n > 3 ? ` +${n - 3} more` : ""}`;
-      return `•  ${slackEsc(gr.message)}${n > 1 ? `  *×${n}*` : ""}\n      \`${gr.rule}\`  ·  ${where}`;
-    }, 12);
-    blocks.push(...g.blocks);
-    if (g.shown < groups.length) blocks.push({ type: "context", elements: [{ type: "mrkdwn",
-      text: `${groups.length - g.shown} more kinds of fixes${d.prUrl ? ` are in the <${d.prUrl}|draft PR>` : " are listed in the attached full report"}.` }] });
+      const places = gr.items.map(i => `      \`${slackEsc(shortPath(i.file))}\`${i.sha ? `  ·  ${commit(i.sha)}` : ""}`).join("\n");
+      return `•  ${slackEsc(gr.message)}${n > 1 ? `  *×${n}*` : ""}  ·  \`${gr.rule}\`\n${places}`;
+    }));
   }
   if (d.skipped.length) {
     blocks.push({ type: "divider" }, { type: "section", text: { type: "mrkdwn", text: `*⚠️  Needs your attention*  (${d.skipped.length})` } });
-    const g = slackGroups(d.skipped, i =>
-      `•  \`${i.rule}\` in \`${slackEsc(shortPath(i.file))}\`\n      _${slackEsc(i.reason ?? "")}_`, 8);
-    blocks.push(...g.blocks);
-  }
-  if (d.metrics.length) {
-    blocks.push({ type: "divider" }, { type: "section", text: { type: "mrkdwn", text: "*📊  SonarQube*  (start of run → now)" } },
-      { type: "section", fields: d.metrics.slice(0, 10).map(m => ({ type: "mrkdwn",
-        text: `*${m.label}*\n${m.before}  →  ${m.now}${m.better === true ? "  ✅" : m.better === false ? "  🔺" : ""}` })) });
-    if (d.metrics.every(m => m.better === null)) blocks.push({ type: "context", elements: [{ type: "mrkdwn",
-      text: "Numbers move once the fixes are merged and SonarQube re-scans." }] });
+    blocks.push(...slackGroups(d.skipped, i =>
+      `•  \`${i.rule}\` in \`${slackEsc(shortPath(i.file))}\`\n      _${slackEsc(i.reason ?? "")}_`));
   }
   if (d.pendingBySeverity.length) blocks.push({ type: "context", elements: [{ type: "mrkdwn",
     text: `*Backlog left:*  ${d.pendingBySeverity.map(p => `${sev(p.severity).emoji} ${p.count} ${sev(p.severity).label.toLowerCase()}`).join("   ")}` }] });
@@ -167,7 +156,7 @@ function itemsTable(items: Item[], kind: "fixed" | "skipped"): string {
     <td style="padding:12px 12px;border-top:1px solid #eaecf0;vertical-align:top">
       <div style="font-size:14px;color:#101828;line-height:1.45">${h(kind === "fixed" ? i.message : i.reason ?? "")}</div>
       <div style="margin-top:6px;font-size:12px;color:#667085;line-height:1.8">${code(i.rule)} ${i.file ? `&nbsp;${code(shortPath(i.file))}` : ""}${
-        kind === "fixed" && i.sha ? ` &nbsp;commit ${code(i.sha)}` : ""}${kind === "skipped" ? `<br>${h(i.message)}` : ""}</div>
+        kind === "fixed" && i.sha ? ` &nbsp;commit ${commitLink(i.sha)}` : ""}${kind === "skipped" ? `<br>${h(i.message)}` : ""}</div>
     </td></tr>`).join("");
   return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border:1px solid #eaecf0;border-radius:10px;border-collapse:separate;overflow:hidden">${rows}</table>`;
 }
@@ -176,7 +165,7 @@ function fixedTable(groups: Group[]): string {
   const rows = groups.map((g, n) => {
     const count = g.items.length;
     const places = g.items.map(i =>
-      `<tr><td style="padding:3px 0;font-size:12px;color:#667085">${code(shortPath(i.file))}${i.sha ? ` <span style="white-space:nowrap">· ${code(i.sha)}</span>` : ""}</td></tr>`).join("");
+      `<tr><td style="padding:3px 0;font-size:12px;color:#667085">${code(shortPath(i.file))}${i.sha ? ` <span style="white-space:nowrap">· ${commitLink(i.sha)}</span>` : ""}</td></tr>`).join("");
     return `<tr style="background:${n % 2 ? "#fcfcfd" : "#ffffff"}">
     <td style="padding:12px;border-top:1px solid #eaecf0;vertical-align:top;width:76px">${badge(g.severity)}</td>
     <td style="padding:12px;border-top:1px solid #eaecf0;vertical-align:top">
@@ -189,7 +178,13 @@ function fixedTable(groups: Group[]): string {
   return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border:1px solid #eaecf0;border-radius:10px;border-collapse:separate;overflow:hidden">${rows}</table>`;
 }
 
+let commitBase = "";
+const commitLink = (sha: string) => commitBase
+  ? `<a href="${h(commitBase + sha)}" style="text-decoration:none;white-space:nowrap"><code style="font-family:${MONO};font-size:12px;color:#4f46e5;background:#eef2ff;border-radius:4px;padding:1px 5px;text-decoration:underline">${h(sha)}</code></a>`
+  : code(sha);
+
 export function emailHtml(d: ReportData): string {
+  commitBase = d.repo ? `https://github.com/${d.repo}/commit/` : "";
   const c = d.counts;
   const buttons = [d.prUrl && button(d.prUrl, "Review the draft PR →", true), d.sonarUrl && button(d.sonarUrl, "Open SonarQube", false)]
     .filter(Boolean).join("&nbsp;&nbsp;");
@@ -229,12 +224,6 @@ export function emailHtml(d: ReportData): string {
   ${d.fixed.length ? section("✅ What got fixed", d.fixed.length, fixedTable(groupItems(d.fixed))) : ""}
   ${d.skipped.length ? section("⚠️ Needs your attention", d.skipped.length,
     `<div style="font-size:13px;color:#667085;margin:-4px 0 10px">Tried but not committed: false positives, risky changes, or timeouts.</div>${itemsTable(d.skipped, "skipped")}`) : ""}
-  ${d.metrics.length ? section("📊 SonarQube", null, `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border:1px solid #eaecf0;border-radius:10px;border-collapse:separate">
-      <tr><td style="padding:10px 14px;font-size:12px;font-weight:600;color:#667085;text-transform:uppercase;letter-spacing:.05em">Metric</td>
-          <td style="padding:10px 14px;font-size:12px;font-weight:600;color:#667085;text-transform:uppercase;letter-spacing:.05em;text-align:right">Start of run</td>
-          <td style="padding:10px 14px;font-size:12px;font-weight:600;color:#667085;text-transform:uppercase;letter-spacing:.05em;text-align:right">Now</td></tr>
-      ${metricsRows}</table>
-      ${d.metrics.every(m => m.better === null) ? `<div style="font-size:13px;color:#667085;margin-top:8px">These move once the fixes are merged and SonarQube re-scans the code.</div>` : ""}`) : ""}
   ${d.pendingBySeverity.length ? section("📋 Backlog left", c.pending, `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-radius:5px;overflow:hidden"><tr>${backlogBar}</tr></table>
       <div style="font-size:13px;color:#475467;margin-top:10px">${backlogLegend}</div>`) : ""}
 
@@ -253,9 +242,8 @@ export function emailText(d: ReportData): string {
     "NightShift morning report", `${d.repo} · ${d.dateLabel} · ran ${fmtDuration(d.activeMs)} unattended`, "",
     `Fixed ${c.fixed} · Skipped ${c.skipped} · Success ${c.successRate}% · Still to do ${c.pending}`,
     d.prUrl ? `Review the draft PR: ${d.prUrl}` : "", "",
-    `WHAT GOT FIXED (${d.fixed.length})`, ...d.fixed.map(i => `- [${sev(i.severity).label}] ${i.message} (${i.rule}, ${i.file}${i.sha ? `, ${i.sha}` : ""})`), "",
+    `WHAT GOT FIXED (${d.fixed.length})`, ...d.fixed.map(i => `- [${sev(i.severity).label}] ${i.message} (${i.rule}, ${i.file}${i.sha ? `, https://github.com/${d.repo}/commit/${i.sha}` : ""})`), "",
     `NEEDS YOUR ATTENTION (${d.skipped.length})`, ...d.skipped.map(i => `- [${sev(i.severity).label}] ${i.rule} in ${i.file}: ${i.reason}`), "",
-    "SONARQUBE (start → now)", ...d.metrics.map(m => `- ${m.label}: ${m.before} → ${m.now}`),
   ];
   return lines.filter((l, n, a) => !(l === "" && a[n - 1] === "")).join("\n");
 }
