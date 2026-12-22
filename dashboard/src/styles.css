@@ -230,3 +230,22 @@ footer { margin-top: 24px; text-align: center; }
 .working-last { margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .spinner { width: 12px; height: 12px; border: 2px solid var(--accent); border-right-color: transparent; border-radius: 50%; display: inline-block; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* Activity level filter chips: checkbox-like, clearly on/off */
+.filter-label { font-size: 12px; font-weight: 600; color: var(--text-2); text-transform: uppercase; letter-spacing: .04em; min-width: 78px; }
+.level-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px 5px 7px; border-radius: 999px; font-size: 13px; cursor: pointer; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); transition: background .12s, border-color .12s, opacity .12s; }
+.level-chip .tick { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid var(--border); font-size: 11px; font-weight: 800; line-height: 1; }
+.level-chip .count { font-variant-numeric: tabular-nums; font-size: 12px; opacity: .75; }
+.level-chip.off { opacity: .6; }
+.level-chip.off:hover { opacity: 1; }
+.level-chip.on { color: var(--text); font-weight: 600; }
+.level-chip.on .tick { color: #fff; border-color: transparent; }
+.lc-fix.on { background: var(--good-bg); border-color: var(--good-ink); } .lc-fix.on .tick { background: var(--good-ink); }
+.lc-skip.on, .lc-warn.on { background: var(--warn-bg); border-color: var(--warn-ink); } .lc-skip.on .tick, .lc-warn.on .tick { background: var(--warn-ink); }
+.lc-error.on { background: var(--bad-bg); border-color: var(--bad-ink); } .lc-error.on .tick { background: var(--bad-ink); }
+.lc-info.on { background: var(--surface-2); border-color: var(--text-2); } .lc-info.on .tick { background: var(--text-2); }
+.level-chip:focus-visible, .link-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.link-btn { border: 0; background: none; color: var(--accent); cursor: pointer; font-size: 13px; padding: 4px 6px; }
+.link-btn:disabled { color: var(--text-2); opacity: .5; cursor: default; }
+.filters input.search-wide { max-width: 560px; }
+mark { background: var(--warn-bg); color: inherit; border-radius: 3px; padding: 0 1px; }

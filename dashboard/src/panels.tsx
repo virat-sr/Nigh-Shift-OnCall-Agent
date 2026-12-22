@@ -155,7 +155,18 @@ function IssueRow({ i, ov, open, toggle }: { i: Issue; ov: Overview; open: boole
 
 export function CommitsPanel({ ov }: { ov: Overview }) {
   const [open, setOpen] = useState<string | null>(null);
+  const [q, setQ] = useState("");
   const issues = ov.state?.issues ?? [];
+  const issueFor = (subject: string) => {
+    const rule = /^fix\(([^)]+)\)/.exec(subject)?.[1];
+    return issues.find(i => i.rule === rule && i.status === "fixed");
+  };
+  const needle = q.trim().toLowerCase();
+  const shown = !needle ? ov.commits : ov.commits.filter(c => {
+    const iss = issueFor(c.subject);
+    return [c.sha, c.subject, c.author, iss?.file, iss?.message, iss?.severity]
+      .some(v => v?.toLowerCase().includes(needle));
+  });
   return (
     <section className="card">
       <div className="card-head">
@@ -167,18 +178,26 @@ export function CommitsPanel({ ov }: { ov: Overview }) {
           <span aria-hidden>ⓘ</span> {ov.commits.length === 1 ? "This commit is" : `These ${ov.commits.length} commits are`} local only. Review the diffs, then push the ones you want to keep.
         </div>
       )}
-      {ov.commits.length === 0 ? <Empty text="No unpushed fix commits." /> : (
+      {ov.commits.length > 0 && (
+        <div className="filters">
+          <input type="search" className="search-wide" autoFocus placeholder="Search commits: rule (e.g. kubernetes, S2871), file, message or SHA…"
+            value={q} onChange={e => setQ(e.target.value)} aria-label="Search commits" />
+          <span className="muted">{needle ? `${shown.length} of ${ov.commits.length} commits` : `${ov.commits.length} commits`}</span>
+          {needle && <button className="chip" onClick={() => setQ("")}>Clear ✕</button>}
+        </div>
+      )}
+      {ov.commits.length === 0 ? <Empty text="No unpushed fix commits." />
+        : shown.length === 0 ? <Empty text={`No commits match "${q}".`} /> : (
         <div className="list">
-          {ov.commits.map(c => {
-            const ruleMatch = /^fix\(([^)]+)\)/.exec(c.subject)?.[1];
-            const issue = issues.find(i => i.rule === ruleMatch && i.status === "fixed");
+          {shown.map(c => {
+            const issue = issueFor(c.subject);
             const isOpen = open === c.sha;
             return (
               <div key={c.sha} className={`row ${isOpen ? "expanded" : ""}`}>
                 <button className="row-main" onClick={() => setOpen(isOpen ? null : c.sha)} aria-expanded={isOpen}>
                   <Chevron open={isOpen} />
                   <span className="mono sha">{c.short}</span>
-                  <span className="row-msg">{c.subject}</span>
+                  <span className="row-msg"><Highlight text={c.subject} q={needle} /></span>
                   <span className="stat"><span className="add">+{c.insertions}</span> <span className="del">−{c.deletions}</span></span>
                   <span className="muted row-time">{relTime(c.date)}</span>
                 </button>
@@ -205,6 +224,33 @@ export function CommitsPanel({ ov }: { ov: Overview }) {
 /* ---------- Activity log ---------- */
 
 const LEVELS = ["FIX", "SKIP", "WARN", "ERROR", "INFO"] as const;
+type Level = typeof LEVELS[number];
+const LEVEL_INFO: Record<Level, { label: string; hint: string }> = {
+  FIX:   { label: "Fixed",    hint: "An issue was fixed and committed" },
+  SKIP:  { label: "Skipped",  hint: "An issue was tried but not committed" },
+  WARN:  { label: "Warnings", hint: "Retries, timeouts, model fallbacks" },
+  ERROR: { label: "Errors",   hint: "Something failed" },
+  INFO:  { label: "Info",     hint: "Routine progress: cycles, Tirion tool calls, steps" },
+};
+const PRESETS: { name: string; levels: Level[] }[] = [
+  { name: "Everything", levels: [...LEVELS] },
+  { name: "Results only", levels: ["FIX", "SKIP"] },
+  { name: "Problems only", levels: ["WARN", "ERROR"] },
+];
+
+/** Wraps matches of q in <mark>. */
+function Highlight({ text, q }: { text: string; q: string }) {
+  if (!q) return <>{text}</>;
+  const parts: React.ReactNode[] = [];
+  const lower = text.toLowerCase();
+  let i = 0;
+  for (let at = lower.indexOf(q); at !== -1; at = lower.indexOf(q, i)) {
+    parts.push(text.slice(i, at), <mark key={at}>{text.slice(at, at + q.length)}</mark>);
+    i = at + q.length;
+  }
+  parts.push(text.slice(i));
+  return <>{parts}</>;
+}
 
 export function ActivityPanel({ log }: { log: LogEntry[] }) {
   const [levels, setLevels] = useState<Set<string>>(new Set(LEVELS));
@@ -223,6 +269,8 @@ export function ActivityPanel({ log }: { log: LogEntry[] }) {
     n.has(l) ? n.delete(l) : n.add(l);
     setLevels(n);
   };
+  const countOf = (l: Level) => log.filter(e => l === "INFO" ? !LEVELS.slice(0, 4).includes(e.level as never) : e.level === l).length;
+  const activePreset = PRESETS.find(p => p.levels.length === levels.size && p.levels.every(l => levels.has(l)))?.name;
 
   return (
     <section className="card">
@@ -231,18 +279,33 @@ export function ActivityPanel({ log }: { log: LogEntry[] }) {
         <span className="muted">{rows.length} entries · <span className="mono">run.log</span></span>
       </div>
       <div className="filters">
-        <div className="seg">
-          {LEVELS.map(l => (
-            <button key={l} className={levels.has(l) ? "on" : ""} onClick={() => toggle(l)}>
-              <span className={`lvl lvl-${l.toLowerCase()}`}>{l}</span> <span className="count">{log.filter(e => e.level === l).length}</span>
-            </button>
+        <span className="filter-label">Quick view</span>
+        <div className="seg" role="radiogroup" aria-label="Quick view">
+          {PRESETS.map(p => (
+            <button key={p.name} role="radio" aria-checked={activePreset === p.name}
+              className={activePreset === p.name ? "on" : ""} onClick={() => setLevels(new Set(p.levels))}>{p.name}</button>
           ))}
         </div>
-        <input type="search" placeholder="Search log…" value={q} onChange={e => setQ(e.target.value)} />
-        <label className="check"><input type="checkbox" checked={follow} onChange={e => setFollow(e.target.checked)} /> Follow new entries</label>
+        <input type="search" placeholder="Search log…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search log" />
+        <label className="check"><input type="checkbox" checked={follow} onChange={e => setFollow(e.target.checked)} /> Auto-scroll to newest</label>
+      </div>
+      <div className="filters">
+        <span className="filter-label">Show</span>
+        {LEVELS.map(l => {
+          const on = levels.has(l);
+          return (
+            <button key={l} className={`level-chip lc-${l.toLowerCase()} ${on ? "on" : "off"}`} aria-pressed={on}
+              title={`${LEVEL_INFO[l].hint}. Click to ${on ? "hide" : "show"}.`} onClick={() => toggle(l)}>
+              <span className="tick" aria-hidden>{on ? "✓" : ""}</span>
+              {LEVEL_INFO[l].label} <span className="count">{countOf(l)}</span>
+            </button>
+          );
+        })}
+        <button className="link-btn" onClick={() => setLevels(new Set(LEVELS))} disabled={levels.size === LEVELS.length}>Show all</button>
+        <span className="muted">Showing {rows.length} of {log.length}</span>
       </div>
       <div className="log">
-        {rows.length === 0 && <Empty text="No log entries." />}
+        {rows.length === 0 && <Empty text={levels.size === 0 ? "All categories are hidden. Click a category above, or Show all." : "No log entries match."} />}
         {rows.map(e => {
           const long = e.msg.length > 160;
           return (
