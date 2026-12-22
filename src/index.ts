@@ -107,22 +107,28 @@ async function handleCIFailures(state: RunState): Promise<number> {
 
       try {
         resetTirionAttempts();
+        const headBefore = await gitInRepo(["rev-parse", "HEAD"]);
         const fixResult = await runAgentWithFallback(
           fixerAgent,
-          `Fix this CI failure:\n${failure.diagnosis}\n\nUse fix_with_tirion to implement the fix, then commit if successful.`,
+          `Fix this CI failure:\n${failure.diagnosis}\n\nUse fix_with_tirion to implement the fix, then commit if successful. ` +
+          `Fix the code, not the check: never weaken, disable or rewrite a CI check, linter or validation workflow to make it pass. ` +
+          `If the failure is about the pull request itself (its title or description) rather than the code, do not change any files; report it as skipped.`,
         );
-
         const output = textOf(fixResult.content);
-        if (output.toLowerCase().includes("skip") || output.toLowerCase().includes("fail")) {
-          markSkipped(state, issueId, output.slice(0, 200));
-          log("SKIP", `CI fix skipped: ${issueId}`);
-        } else {
+        // Same ground truth as backlog fixes: a new commit means fixed.
+        const headAfter = await gitInRepo(["rev-parse", "HEAD"]);
+        if (headAfter !== headBefore) {
           markFixed(state, issueId);
-          log("FIX", `CI fix applied: ${issueId}`);
+          log("FIX", `CI fix applied: ${issueId} (${headAfter.slice(0, 7)})`);
+        } else {
+          markSkipped(state, issueId, output.slice(0, 300) || "No commit was made");
+          log("SKIP", `CI fix skipped: ${issueId}`);
         }
       } catch (err) {
         markSkipped(state, issueId, String(err));
         log("ERROR", `CI fix error: ${err}`);
+      } finally {
+        await discardUncommitted(); // never leave a half-made CI edit for the next fix to commit
       }
 
       checkpoint(state);
