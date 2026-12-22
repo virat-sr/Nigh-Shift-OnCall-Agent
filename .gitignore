@@ -7,3 +7,4 @@ morning-report.md
 .DS_Store
 test-state.json
 test-run.log
+runs/preview/

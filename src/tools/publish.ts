@@ -93,7 +93,7 @@ export async function publishReport(state: RunState, why: string): Promise<void>
   } else {
     log("INFO", `Morning report saved to ${file} (no PR yet to post it on)`);
   }
-  await notifyReport(report, state.prUrl);
+  await notifyReport(state, report);
   state.reportPublishedOn = localDate();
   persist(state);
 }

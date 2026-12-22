@@ -271,11 +271,12 @@ npm run dashboard    # in another terminal: http://127.0.0.1:5174
 npm run report       # write morning-report.md from state.json now (safe while the agent runs)
 npm run report -- --publish   # push fixes, open the draft PR if needed, post the report on it, send it to Slack/email
 npm run report -- --test-notify   # send the current report to Slack/email to check your settings
+npm run report:preview        # write runs/preview/email.html and slack.json without sending anything
 ```
 
 **Where the fixes and the report go:**
 - **Fixes:** each fix is committed in the target repo, then pushed to a branch for the run, such as `nightshift/2026-12-22`. The push never touches `main`. On the first push the agent opens **one draft PR** for the run and keeps adding to it. A failed push only logs a warning; the commit stays local and is pushed next cycle, or on the next start after a crash.
-- **Morning report:** `morning-report.md` is rewritten after every cycle with a plain summary, so a report exists even after a hard crash. At `REPORT_AT` (default 08:00, local time) the Omega reporter agent writes the full report, posts it as a comment on the run's PR, sends it to **Slack** (bot token or webhook) and **email** (SMTP) if configured, and saves a dated copy in `runs/`. It also writes the full report on Ctrl+C. To publish at any other time, run `npm run report -- --publish`.
+- **Morning report:** `morning-report.md` is rewritten after every cycle with a plain summary, so a report exists even after a hard crash. At `REPORT_AT` (default 08:00, local time) the Omega reporter agent writes the full report, posts it as a comment on the run's PR, sends it to **Slack** (bot token or webhook) and **email** (SMTP) if configured, as designed layouts built from the run's data (summary tiles, fixes grouped by severity with files and commits, skipped issues with reasons, SonarQube before and now, backlog left, and a button to the PR; the email attaches the reporter agent's full write-up), and saves a dated copy in `runs/`. It also writes the full report on Ctrl+C. To publish at any other time, run `npm run report -- --publish`.
 
 **Overnight on a Mac:** use `npm run night` and keep the Mac plugged in with the lid open (or an external display attached). A sleeping Mac pauses the agent; closing the lid on battery forces sleep even with `caffeinate`.
 

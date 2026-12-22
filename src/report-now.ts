@@ -14,7 +14,7 @@ import type { RunState } from "./tools/state.js";
 const state = JSON.parse(readFileSync(config.stateFile, "utf-8")) as RunState;
 if (process.argv.includes("--test-notify")) {
   if (!channels().length) { console.log("No Slack (SLACK_BOT_TOKEN + SLACK_CHANNEL, or SLACK_WEBHOOK_URL) or email (SMTP_HOST + MAIL_TO) settings in .env"); process.exit(1); }
-  const sent = await notifyReport(readFileSync("morning-report.md", "utf-8"), state.prUrl);
+  const sent = await notifyReport(state, readFileSync("morning-report.md", "utf-8"));
   console.log(sent.length ? `Sent via ${sent.join(" and ")}` : "Sending failed: see run.log");
 } else if (process.argv.includes("--publish")) {
   // Uses a copy of the state: a running agent owns state.json and would overwrite our changes.

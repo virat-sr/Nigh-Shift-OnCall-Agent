@@ -11,7 +11,8 @@
     "dashboard": "npm --prefix dashboard run dev",
     "dashboard:install": "npm --prefix dashboard install",
     "night": "caffeinate -is node --import tsx src/index.ts",
-    "report": "node --import tsx src/report-now.ts"
+    "report": "node --import tsx src/report-now.ts",
+    "report:preview": "node --import tsx src/report-preview.ts"
   },
   "dependencies": {
     "@omega/core": "file:../omega/packages/core",
