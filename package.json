@@ -8,7 +8,8 @@
     "start": "node --import tsx src/index.ts",
     "dev": "node --import tsx --watch src/index.ts",
     "dashboard": "npm --prefix dashboard run dev",
-    "dashboard:install": "npm --prefix dashboard install"
+    "dashboard:install": "npm --prefix dashboard install",
+    "night": "caffeinate -is node --import tsx src/index.ts"
   },
   "dependencies": {
     "@omega/core": "file:../omega/packages/core",

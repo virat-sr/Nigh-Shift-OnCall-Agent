@@ -257,8 +257,11 @@ All settings live in `.env`, which is gitignored. `.env.example` lists them all.
 
 ```bash
 npm start            # run the agent (Ctrl+C to stop; writes morning-report.md on exit)
+npm run night        # same, wrapped in macOS `caffeinate` so the Mac doesn't idle-sleep mid-run
 npm run dashboard    # in another terminal: http://127.0.0.1:5174
 ```
+
+**Overnight on a Mac:** use `npm run night` and keep the Mac plugged in with the lid open (or an external display attached). A sleeping Mac pauses the agent; closing the lid on battery forces sleep even with `caffeinate`.
 
 **Pull-the-plug test:** start it, let it handle an issue or two, `kill -9` it, then run `npm start` again. It resumes from the next pending issue. `src/self-test.ts` checks the same logic offline.
 
