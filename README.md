@@ -19,6 +19,7 @@
 - [Running it](#running-it)
 - [Project layout](#project-layout)
 - [CI failure simulator](#ci-failure-simulator)
+- [Tools used](#tools-used)
 - [Known limitations](#known-limitations)
 
 ---
@@ -303,13 +304,23 @@ simulator/            GitHub Actions workflow that introduces known issues for d
 
 For demos, `simulator/nightshift-simulator.yml` is a GitHub Actions workflow that pushes a commit with a known issue every 30 minutes, standing in for "someone pushed bad code at 3 a.m." NightShift's detection, diagnosis and fix are real and autonomous; the simulator only supplies the problems. To use it, copy the workflow into the target repo's `.github/workflows/`.
 
+## Tools used
+
+| Tool | What it does here |
+|---|---|
+| **Tirion** (Sonar's coding agent) | Makes every code change: the Fixer agent hands each CI failure or SonarQube issue to `tirion --prompt … --access full`. Tirion also fixed this repo's own SonarQube bugs and vulnerabilities (commit `87118ac`; its changes were reviewed and two mistakes corrected, as the commit message explains). |
+| **Omega** (Future AGI) | Runs the three agents (Watcher, Fixer, Reporter), their tools, and model calls. |
+| **SonarQube Cloud** | Source of the issue backlog and the quality gate, for both the target fork and this repo. |
+| **Claude Code** (Anthropic) | AI pair-programmer used to write most of the orchestration code, the dashboard, the setup scripts and this README, and to review the agent's overnight commits. |
+| **Models** | NVIDIA NIM free tier (Nemotron 3 Ultra for Omega, Poolside Laguna XS for Tirion), with fallbacks to Mistral, Gemini and OpenRouter free tiers. |
+
 ## Known limitations
 
 - **Free models make weaker fixes.** Large open models catch obvious false positives, but they sometimes produce clumsy changes. Review commits before pushing.
-- **One issue per cycle.** At 15-minute cycles that's about 30 issues a night. Shorter cycles burn through free quotas faster.
+- **One issue per cycle.** At the default 5-minute cycles that's up to about 12 attempts an hour, fewer when Tirion takes longer. Shorter cycles burn through free quotas faster.
 - **No automatic PRs.** Fixes are committed locally. `src/tools/github.ts` has a `createPR` helper that isn't wired into the loop yet.
 - **Reporter accuracy.** The morning report is written by an LLM from the run summary. Treat severities and metric commentary as a summary, and check the dashboard for exact data.
 
 ## License
 
-MIT
+[MIT](LICENSE)
