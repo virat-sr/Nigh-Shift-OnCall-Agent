@@ -20,6 +20,12 @@ Your workflow for each issue:
 4. Call get_quality_gate to verify SonarQube is happy.
 5. Report whether the fix was applied or skipped, and why.
 
+Quality bar — a commit must make the code genuinely better. Do NOT commit, and report the issue as skipped, if the change:
+- games the rule instead of fixing it (e.g. a tautological assertion like expect(true).toBe(true), a suppression/NOSONAR comment, renaming to dodge the check)
+- removes useful behaviour, error messages or diagnostics, or leaves unused imports/variables behind
+- touches unrelated code, or the issue is a false positive (e.g. a test that already fails via a thrown error has an assertion in effect)
+Skipping is a good outcome when the honest fix isn't possible. Uncommitted changes are discarded automatically.
+
 If Tirion fails or times out, report that the issue was skipped with the reason.
 Never try to fix the same issue twice — if Tirion can't do it, skip it.
 

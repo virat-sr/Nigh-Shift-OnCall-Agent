@@ -8,6 +8,7 @@
  * Checkpoints after every action. Kill and restart = resume from where we left off.
  */
 import { runAgentWithFallback } from "./tools/run-agent.js";
+import { gitInRepo } from "./tools/github.js";
 import { config } from "./config.js";
 import { log } from "./tools/logger.js";
 
@@ -124,6 +125,19 @@ async function handleCIFailures(state: RunState): Promise<number> {
   }
 }
 
+/** Throw away edits a skipped fix left behind, so the next issue starts from a clean tree. */
+async function discardUncommitted(): Promise<void> {
+  try {
+    if (await gitInRepo(["status", "--porcelain"])) {
+      await gitInRepo(["reset", "--hard", "HEAD"]);
+      await gitInRepo(["clean", "-fd"]);
+      log("INFO", "Discarded uncommitted changes left by the skipped fix");
+    }
+  } catch (err) {
+    log("WARN", `Could not clean target repo: ${err}`);
+  }
+}
+
 async function fixNextSonarIssue(state: RunState): Promise<boolean> {
   const issue = getNextPending(state);
   if (!issue) return false;
@@ -136,22 +150,27 @@ async function fixNextSonarIssue(state: RunState): Promise<boolean> {
       ? `Fix SonarQube issue ${issue.rule} in file ${issue.file} at line ${issue.line}: ${issue.message}`
       : `Fix this issue: ${issue.message}`;
 
+    const headBefore = await gitInRepo(["rev-parse", "HEAD"]);
     const result = await runAgentWithFallback(
       fixerAgent,
-      `Fix this code quality issue:\n${prompt}\n\nUse fix_with_tirion to implement the fix. If successful, commit with message "fix(${issue.rule ?? "quality"}): ${issue.message.slice(0, 60)}". If Tirion can't fix it, report that it was skipped.`,
+      `Fix this code quality issue:\n${prompt}\n\nUse fix_with_tirion to implement the fix. If the change is a genuine improvement, commit with message "fix(${issue.rule ?? "quality"}): ${issue.message.slice(0, 60)}". If Tirion can't fix it, or the issue is a false positive, or the only "fix" would game the rule, do not commit and explain why it was skipped.`,
     );
-
     const output = textOf(result.content);
-    if (output.toLowerCase().includes("skip") || output.toLowerCase().includes("fail") || output.toLowerCase().includes("could not")) {
-      markSkipped(state, issue.id, output.slice(0, 200));
-      log("SKIP", `Skipped: ${issue.id} — ${output.slice(0, 100)}`);
-    } else {
+
+    // Ground truth is the repo, not the agent's wording: a new commit means fixed.
+    const headAfter = await gitInRepo(["rev-parse", "HEAD"]);
+    if (headAfter !== headBefore) {
       markFixed(state, issue.id);
-      log("FIX", `Fixed: ${issue.id}`);
+      log("FIX", `Fixed: ${issue.id} (${headAfter.slice(0, 7)})`);
+    } else {
+      markSkipped(state, issue.id, output.slice(0, 300) || "No commit was made");
+      log("SKIP", `Skipped: ${issue.id} — ${output.slice(0, 100)}`);
     }
   } catch (err) {
     markSkipped(state, issue.id, String(err));
     log("ERROR", `Fix error for ${issue.id}: ${err}`);
+  } finally {
+    await discardUncommitted();
   }
 
   checkpoint(state);
