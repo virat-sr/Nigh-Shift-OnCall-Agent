@@ -44,8 +44,9 @@ export function useMode(): [Mode, (m: Mode | "system") => void, Mode | "system"]
       setPref("system");
       localStorage.removeItem("ns-theme");
     } else {
-      setPref(m);
-      localStorage.setItem("ns-theme", m);
+      const safe: Mode = m === "dark" ? "dark" : "light"; // only these two literals are ever stored
+      setPref(safe);
+      localStorage.setItem("ns-theme", safe);
     }
   };
   return [mode, set, pref];

@@ -1,16 +1,27 @@
 import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import { config } from "../config.js";
 import { log } from "./logger.js";
 
 // Child processes get a fixed PATH (no user-writable dirs) but keep the rest of the
 // environment: gh needs GH_TOKEN and git needs HOME for its config and credentials.
-const FIXED_PATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin";
+const FIXED_DIRS = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"];
+const FIXED_PATH = FIXED_DIRS.join(":");
 const childEnv = { ...process.env, PATH: FIXED_PATH };
+
+/** Absolute path to a CLI from the fixed directories, so it is never looked up via a user-controlled PATH. */
+function resolveBin(name: string): string {
+  const found = FIXED_DIRS.map(d => `${d}/${name}`).find(p => existsSync(p));
+  if (!found) throw new Error(`${name} not found in ${FIXED_PATH}`);
+  return found;
+}
+const GH_BIN = resolveBin("gh");
+const GIT_BIN = resolveBin("git");
 
 /** Run a gh CLI command and return stdout */
 function gh(args: string[]): Promise<string> {
   return new Promise((resolve, reject) => {
-    execFile("gh", args, { timeout: 30_000, env: childEnv }, (err, stdout, stderr) => {
+    execFile(GH_BIN, args, { timeout: 30_000, env: childEnv }, (err, stdout, stderr) => {
       if (err) {
         log("ERROR", `gh ${args.join(" ")}: ${stderr || err.message}`);
         reject(new Error(stderr || err.message));
@@ -113,7 +124,7 @@ export async function createPR(opts: {
 /** Git operations on the target repo */
 export function gitInRepo(args: string[]): Promise<string> {
   return new Promise((resolve, reject) => {
-    execFile("git", ["-C", config.targetRepoPath, ...args], {
+    execFile(GIT_BIN, ["-C", config.targetRepoPath, ...args], {
       timeout: 30_000,
       env: childEnv,
     }, (err, stdout, stderr) => {
