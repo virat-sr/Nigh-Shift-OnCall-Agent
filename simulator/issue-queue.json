@@ -1,0 +1,72 @@
+[
+  {
+    "id": "sim-01",
+    "type": "unused-variable",
+    "file": "apps/web/app/api/v1/client/[environmentId]/app/surveys/route.ts",
+    "description": "Add unused variable 'const tempDebug = Date.now();' at top of GET handler",
+    "patch": "const tempDebug = Date.now(); // TODO: remove debug line"
+  },
+  {
+    "id": "sim-02",
+    "type": "broken-test",
+    "file": "apps/web/app/api/v1/client/[environmentId]/app/surveys/route.ts",
+    "description": "Change a string literal to break assertion",
+    "patch": "Replace 'success' with 'sucess' in a response status"
+  },
+  {
+    "id": "sim-03",
+    "type": "console-log",
+    "file": "packages/lib/survey/service.ts",
+    "description": "Add console.log in production code",
+    "patch": "console.log('DEBUG: survey data', JSON.stringify(data));"
+  },
+  {
+    "id": "sim-04",
+    "type": "duplicate-code",
+    "file": "apps/web/app/api/v1/client/[environmentId]/responses/route.ts",
+    "description": "Duplicate a utility function that already exists in packages/lib",
+    "patch": "Copy formatDate helper inline instead of importing"
+  },
+  {
+    "id": "sim-05",
+    "type": "magic-number",
+    "file": "packages/lib/response/service.ts",
+    "description": "Replace named constant with magic number",
+    "patch": "Replace MAX_RETRIES with literal 3"
+  },
+  {
+    "id": "sim-06",
+    "type": "missing-error-handling",
+    "file": "apps/web/app/api/v1/client/[environmentId]/storage/route.ts",
+    "description": "Remove try-catch from async handler",
+    "patch": "Remove error boundary from file upload handler"
+  },
+  {
+    "id": "sim-07",
+    "type": "cognitive-complexity",
+    "file": "packages/lib/survey/util.ts",
+    "description": "Add deeply nested if-else chain",
+    "patch": "Add 5-level deep conditional for question validation"
+  },
+  {
+    "id": "sim-08",
+    "type": "dead-code",
+    "file": "packages/lib/environment/service.ts",
+    "description": "Add unreachable code after return statement",
+    "patch": "Add code block after early return that never executes"
+  },
+  {
+    "id": "sim-09",
+    "type": "type-assertion",
+    "file": "apps/web/app/api/v1/client/[environmentId]/app/route.ts",
+    "description": "Add unsafe 'as any' type assertion",
+    "patch": "Cast response data as any instead of proper typing"
+  },
+  {
+    "id": "sim-10",
+    "type": "deprecated-api",
+    "file": "packages/lib/utils/datetime.ts",
+    "description": "Use deprecated Date constructor pattern",
+    "patch": "Replace Date.parse with new Date(string) antipattern"
+  }
+]
