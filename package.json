@@ -6,7 +6,9 @@
   "scripts": {
     "build": "tsc",
     "start": "node --import tsx src/index.ts",
-    "dev": "node --import tsx --watch src/index.ts"
+    "dev": "node --import tsx --watch src/index.ts",
+    "dashboard": "npm --prefix dashboard run dev",
+    "dashboard:install": "npm --prefix dashboard install"
   },
   "dependencies": {
     "@omega/core": "file:../omega/packages/core",
