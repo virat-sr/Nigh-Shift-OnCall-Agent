@@ -159,8 +159,7 @@ export function CommitsPanel({ ov }: { ov: Overview }) {
       </div>
       {ov.commits.length > 0 && (
         <div className="note">
-          <span aria-hidden>ⓘ</span> {ov.commits.length === 1 ? "This commit is" : `These ${ov.commits.length} commits are`} local only.
-          The agent opens a PR after {ov.config.maxFixesPerPr} fixes ({ov.state?.unflushedFixes ?? 0}/{ov.config.maxFixesPerPr} so far).
+          <span aria-hidden>ⓘ</span> {ov.commits.length === 1 ? "This commit is" : `These ${ov.commits.length} commits are`} local only. Review the diffs, then push the ones you want to keep.
         </div>
       )}
       {ov.commits.length === 0 ? <Empty text="No unpushed fix commits." /> : (

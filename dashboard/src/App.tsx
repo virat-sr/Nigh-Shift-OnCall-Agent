@@ -140,10 +140,9 @@ export default function App() {
               <Kpi label="Success rate" value={successRate === null ? "—" : `${successRate}%`} icon="◎" hint={`${n.fixed} of ${attempted} attempted`} />
               <Kpi label="CI failures" value={`${n.ciFixed}/${n.ci}`} icon="⚙" hint="Fixed / detected this run" />
               <div className="kpi">
-                <div className="kpi-label"><span aria-hidden>⇪</span> Next PR</div>
-                <div className="kpi-value">{s?.unflushedFixes ?? 0}<span className="kpi-of">/{ov.config.maxFixesPerPr}</span></div>
-                <div className="bar"><div style={{ width: `${Math.min(100, ((s?.unflushedFixes ?? 0) / ov.config.maxFixesPerPr) * 100)}%` }} /></div>
-                <div className="kpi-hint">fixes until a PR opens</div>
+                <div className="kpi-label"><span aria-hidden>⇪</span> Unpushed</div>
+                <div className="kpi-value">{ov.commits.length}</div>
+                <div className="kpi-hint">local fix commits to review</div>
               </div>
             </section>
 

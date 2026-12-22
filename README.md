@@ -1,149 +1,300 @@
 # 🌙 NightShift On-Call
 
-**Autonomous overnight CI guardian + code health agent.**
+**An overnight on-call engineer for your repo.** NightShift watches CI, works through your SonarQube backlog one issue at a time, has an AI coding agent fix the code, rejects fixes that only game the rule, and saves its progress after every step. In the morning you get reviewable commits, a morning report, and a live dashboard of everything it tried.
 
-An Omega agent team that acts as your overnight on-call engineer. It monitors CI for failures, fixes code quality issues via Tirion, validates every fix through SonarQube, and generates a morning report. You wake up to PRs ready for review.
+> Built for the [WeMakeDevs NightShift Hackathon](https://www.wemakedevs.org/hackathons/nightshift) with **Omega** (agent orchestration), **Tirion** (coding agent) and **SonarQube Cloud** (detection and validation).
 
-> Built for the [WeMakeDevs NightShift Hackathon](https://www.wemakedevs.org/hackathons/nightshift)
+---
+
+## Table of contents
+
+- [How it works](#how-it-works)
+- [Architecture](#architecture)
+- [One cycle, step by step](#one-cycle-step-by-step)
+- [Safety rails](#safety-rails)
+- [Models and free-tier fallbacks](#models-and-free-tier-fallbacks)
+- [Dashboard](#dashboard)
+- [Setup](#setup)
+- [Configuration](#configuration)
+- [Running it](#running-it)
+- [Project layout](#project-layout)
+- [CI failure simulator](#ci-failure-simulator)
+- [Known limitations](#known-limitations)
+
+---
+
+## How it works
+
+| Piece | Role |
+|---|---|
+| **SonarQube Cloud** | *The eyes.* Detects bugs, vulnerabilities and code smells, and reports project health before and after. |
+| **Omega** (`@omega/core`) | *The judgement.* Runs the LLM agents (Watcher, Fixer, Reporter) that call tools, write Tirion's instructions and decide whether a change deserves a commit. |
+| **Tirion** | *The hands.* A headless coding agent that reads the target repo and edits the code. |
+| **NightShift loop** (`src/index.ts`) | *The schedule.* Plain TypeScript: CI first, then one backlog issue, checkpoint, sleep, repeat. |
+
+The idea: **SonarQube detects → the Omega Fixer briefs Tirion → Tirion edits → the Fixer reviews the diff → commit or skip → checkpoint.**
 
 ## Architecture
 
-```
-Omega Orchestrator (priority-based loop, checkpointed)
-│
-│  Every cycle (3 min):
-│
-│  ┌─ HIGH PRIORITY ─────────────────────────────────────────┐
-│  │  🔍 Watcher Agent → GitHub Actions API                  │
-│  │     Failed CI run? → Read logs → Diagnose root cause     │
-│  │     → Fixer Agent → Tirion fixes code                    │
-│  │     → SonarQube validates (Vortex) → Commit              │
-│  └─────────────────────────────────────────────────────────-┘
-│
-│  ┌─ LOW PRIORITY ──────────────────────────────────────────┐
-│  │  📋 SonarQube Backlog → Next issue by severity           │
-│  │     → Fixer Agent → Tirion fixes code                    │
-│  │     → SonarQube validates (Vortex) → Commit              │
-│  └─────────────────────────────────────────────────────────-┘
-│
-│  💾 Checkpoint after every action (pull-the-plug safe)
-│
-└─ 📊 Reporter Agent → morning-report.md
-```
+```mermaid
+flowchart LR
+    subgraph EXT["External services"]
+        GH["GitHub<br/>fork + Actions CI"]
+        SQ["SonarQube Cloud<br/>issues · metrics · quality gate"]
+        LLM["LLM providers<br/>NVIDIA → Mistral → Gemini → OpenRouter"]
+    end
 
-### Agents
+    subgraph NS["NightShift (Node 22 · TypeScript)"]
+        LOOP["Orchestrator loop<br/>src/index.ts"]
+        subgraph OMEGA["Omega agents"]
+            W["🔍 Watcher<br/>diagnoses CI failures"]
+            F["🛠 Fixer<br/>briefs Tirion · reviews diff · commits"]
+            R["📊 Reporter<br/>morning report"]
+        end
+        TOOLS["Tools<br/>gh · git · SonarQube API · Tirion"]
+        STATE[("state.json<br/>checkpoint")]
+        LOG[("run.log")]
+    end
 
-| Agent | Role | Omega Pattern |
-|-------|------|--------------|
-| **Watcher** | Monitors GitHub Actions for CI failures, reads logs, diagnoses root cause | `runAgent` with CI tools |
-| **Fixer** | Invokes Tirion to fix issues, validates via SonarQube, commits clean fixes | `runAgent` with Tirion + git tools |
-| **Reporter** | Generates morning report with metrics, fixed/skipped issues, recommendations | `runAgent` with SonarQube metrics tools |
+    TIRION["⚙️ Tirion<br/>headless coding agent"]
+    REPO[("Target repo clone<br/>formbricks fork")]
+    DASH["🖥 Dashboard<br/>React + Vite :5174"]
+    REPORT["morning-report.md"]
 
-### Tool Synergy
-
-- **Omega** = the brain (orchestrates, decides, recovers from crashes)
-- **Tirion** = the hands (writes code fixes, validates via Vortex/SonarQube)
-- **SonarQube** = the eyes (detects issues AND gates every fix)
-
-The loop: **SonarQube detects → Omega triages → Tirion fixes → SonarQube validates → nothing merges dirty.**
-
-## Setup
-
-### Prerequisites
-
-- Node.js 22.18+
-- [Tirion](https://fandf.co/4fYVui1) installed and configured
-- [Omega](https://github.com/future-agi/omega) cloned and built
-- [SonarQube Cloud](https://www.sonarsource.com/products/sonarqube/cloud/signup-free/) account
-- GitHub CLI (`gh`) authenticated
-- An LLM API key (OpenRouter, OpenAI, Anthropic, or Ollama for local)
-
-### Quick Start
-
-```bash
-# 1. Clone this project
-git clone <this-repo>
-cd nightshift-oncall
-
-# 2. Install dependencies
-npm install
-
-# 3. Configure environment
-cp .env.example .env
-# Edit .env with your tokens and paths
-
-# 4. Configure Tirion + Vortex (SonarQube integration)
-tirion vortex setup --cloud eu --organization <org> --project <project>
-tirion vortex status  # should exit 0
-
-# 5. Run the agent
-npm start
+    LOOP --> W & F
+    LOOP -- "on exit" --> R
+    W & F & R --> TOOLS
+    W & F & R -. "model calls" .-> LLM
+    TOOLS -- "gh run list / logs" --> GH
+    TOOLS -- "issues, metrics" --> SQ
+    TOOLS -- "fix_with_tirion" --> TIRION
+    TIRION -. "model calls" .-> LLM
+    TIRION -- "edits files" --> REPO
+    TOOLS -- "git diff / commit" --> REPO
+    LOOP -- "after every action" --> STATE
+    LOOP --> LOG
+    R --> REPORT
+    DASH -- "reads" --> STATE & LOG & REPO & REPORT
+    DASH -- "live metrics" --> SQ
 ```
 
-### Environment Variables
+## One cycle, step by step
 
-| Variable | Description |
-|----------|-------------|
-| `SONAR_TOKEN` | SonarQube Cloud API token |
-| `SONAR_ORG` | SonarQube organization key |
-| `SONAR_PROJECT` | SonarQube project key |
-| `GITHUB_REPO` | Target repo (owner/name) |
-| `TARGET_REPO_PATH` | Local path to the cloned target repo |
-| `OMEGA_MODEL` | LLM model string (e.g., `openrouter:anthropic/claude-sonnet-5.6`) |
-| `TIRION_BIN` | Path to Tirion binary (default: `tirion`) |
-| `TIRION_BUILD_PROVIDER_PROFILE` / `TIRION_BUILD_BASE_MODEL` | Provider and model Tirion uses (e.g. `openrouter` / `anthropic/claude-sonnet-5.6`); store the key with `tirion auth set openrouter` |
-| `OMEGA_FALLBACK_MODELS` | Optional: comma-separated models the agents try in order when the primary provider fails (e.g. `mistral:mistral-medium-latest,openrouter:…`) |
-| `TIRION_FALLBACKS` | Optional: comma-separated `profile/model` entries Tirion tries in order when its provider fails |
-| `GH_TOKEN` | Optional: token for the `gh` CLI if you haven't run `gh auth login` |
+Every cycle handles **all new CI failures, then one SonarQube issue** (highest severity first), then sleeps for `CYCLE_INTERVAL_MS`.
 
-## How It Works
+```mermaid
+sequenceDiagram
+    autonumber
+    participant L as Loop
+    participant W as Watcher (Omega)
+    participant F as Fixer (Omega)
+    participant T as Tirion
+    participant R as Target repo
+    participant S as SonarQube
 
-1. **Startup**: Loads checkpoint (or starts fresh). Scans SonarQube for baseline metrics and issue backlog.
-2. **Priority Loop** (every 3 minutes):
-   - **HIGH**: Checks GitHub Actions for new CI failures → reads failure logs → diagnoses → hands to Tirion → validates → commits
-   - **LOW**: Picks next SonarQube issue by severity → hands to Tirion → validates → commits
-3. **Checkpoint**: State saved after every action. Kill with Ctrl+C → restart → resumes from last checkpoint.
-4. **Morning Report**: On exit, generates `morning-report.md` with summary, metrics, and recommendations.
+    L->>W: Any CI failures since last check?
+    W->>W: gh run list / read logs → diagnose
+    W-->>L: failures[] (each handed to Fixer)
+    L->>L: Pick next pending issue (BLOCKER → INFO)
+    L->>R: Record HEAD
+    L->>F: Fix this issue
+    F->>T: fix_with_tirion(rule, file, line, message)
+    T->>R: Read code, apply patch
+    F->>R: git diff
+    alt Genuine improvement
+        F->>R: git commit "fix(rule): message"
+        F->>S: Check quality gate
+    else False positive / gamed rule / Tirion failed
+        F-->>L: Skipped, with the reason
+    end
+    L->>R: HEAD moved? → fixed, else skipped
+    L->>R: Discard any uncommitted edits
+    L->>L: Checkpoint state.json, sleep
+```
+
+Kill it at any moment (`Ctrl+C` or `kill -9`) and restart: it resumes from the next pending issue and never repeats finished work.
+
+## Safety rails
+
+An overnight agent with write access to a codebase needs guard rails. NightShift has these:
+
+| Rail | What it prevents |
+|---|---|
+| **Protected paths** (`EXCLUDE_PATHS`, default SQL files and `migrations/`) | Editing applied database migrations. Unquoting `"Survey"` in Postgres breaks fresh installs and migration checksums, and SonarQube's PL/SQL rules flag exactly that. |
+| **Outcome = a real commit** | The loop compares the target repo's `HEAD` before and after, rather than trusting how the agent words its answer. |
+| **No rule-gaming** | The Fixer is told to skip, not commit, tautological assertions (`expect(true).toBe(true)`), suppression comments, fixes that drop useful behaviour or diagnostics, and false positives. |
+| **Clean tree between issues** | Edits left by a skipped attempt are discarded, so one issue's half-fix never leaks into the next. |
+| **Quota backoff** | When every model is rate-limited or out of credits, the issue goes back in the queue and the loop pauses (`QUOTA_BACKOFF_MS`, default 1 hour) instead of marking the backlog skipped. |
+| **Checkpoint after every action** | A crash or `kill -9` loses at most the issue in flight. |
+| **Local commits** | Fixes are committed in your local clone of the target repo. Nothing is pushed or merged automatically. |
+
+## Models and free-tier fallbacks
+
+Both the Omega agents and Tirion use an **ordered chain of models**. When a provider call fails (rate limit, no credits, retired model, outage), the next one is tried.
+
+```mermaid
+flowchart LR
+    A["NVIDIA NIM<br/>nemotron-3-ultra<br/>~40 req/min free"] -->|fails| B["Mistral<br/>mistral-medium<br/>free plan"]
+    B -->|fails| C["Gemini<br/>gemini-4-hydrogen<br/>20 req/day free"]
+    C -->|fails| D["OpenRouter<br/>free models<br/>50 req/day"]
+    D -->|all exhausted| E["Requeue issue<br/>pause 1h"]
+```
+
+A single Tirion fix can take 15–30 model requests and several hundred thousand input tokens, so per-day request caps run out fast. That's why a per-minute limit like NVIDIA's goes first.
 
 ## Dashboard
 
-A live React dashboard for watching a run: KPIs, backlog-by-severity and progress charts, top SonarQube rules, before/now code-health metrics, an expandable issue list (rule, file, skip reason, links to SonarQube/GitHub, the fix diff), unpushed fix commits with diffs, a filterable activity log, and the rendered morning report. It refreshes every 5 seconds and reads `state.json`, `run.log` and the target repo locally.
+A live React dashboard for watching a run. It shows:
+- the issue being worked on right now
+- counts for fixed, skipped and pending issues, plus the success rate
+- charts for backlog by severity, progress over time, and top open rules
+- SonarQube health, before and now
+- an expandable issue list with rule, file, skip reason, SonarQube and GitHub links, and the actual fix diff
+- local fix commits with their diffs
+- a filterable activity log
+- the rendered morning report
+
+It refreshes every 5 seconds, has light and dark themes, and reads everything locally. Secrets in `.env` never reach the browser.
 
 ```bash
 npm run dashboard:install   # once
 npm run dashboard           # http://127.0.0.1:5174
 ```
 
-## CI Failure Simulator
+## Setup
 
-For the demo run, a GitHub Actions workflow (`simulator/nightshift-simulator.yml`) pushes commits with intentional issues every 30 minutes, simulating "developer pushes bad code at 3am." The agent autonomously detects and fixes these.
+### Prerequisites
 
-**This is a disclosed demo harness.** The simulator introduces controlled issues; the agent's detection, diagnosis, and fix are real and autonomous.
+- **Node.js 22.18+.** The repo pins it in `.nvmrc`, so `nvm use` picks it up.
+- **pnpm**, to build Omega.
+- **GitHub CLI** (`gh`), authenticated with `gh auth login` or a `GH_TOKEN` in `.env`.
+- **[Tirion](https://fandf.co/4fYVui1)** on your `PATH`.
+- A **[SonarQube Cloud](https://www.sonarsource.com/products/sonarqube/cloud/signup-free/)** project for your target repo.
+- At least one LLM API key. Every provider in the default chain has a free tier.
 
-To enable: copy `simulator/nightshift-simulator.yml` to `.github/workflows/` in the target repo.
+### 1. Clone and build
 
-## Pull-the-Plug Test
+```bash
+git clone https://github.com/virat-sr/Nigh-Shift-OnCall-Agent.git nightshift-oncall
+cd nightshift-oncall && nvm use
 
-The agent checkpoints after every action to `state.json`. To test crash recovery:
+# Omega lives next to this repo (package.json points at ../omega/packages/core)
+git clone --depth 1 https://github.com/future-agi/omega.git ../omega
+(cd ../omega && pnpm install --frozen-lockfile && pnpm build)
 
-1. Start the agent: `npm start`
-2. Wait for 2-3 issues to be processed
-3. Kill the process: `Ctrl+C` (or `kill -9`)
-4. Restart: `npm start`
-5. Observe: resumes from the next unprocessed issue, doesn't repeat completed work
+npm install
+```
 
-## Target Repository
+`setup-mac.sh` does the same thing and also clones a target repo.
 
-This agent runs against a fork of [Formbricks](https://github.com/formbricks/formbricks) (13.4k ⭐) — a real open-source survey platform with real bugs filed by real users. No fake issues were added to the existing codebase.
+### 2. Target repo
 
-## Tech Stack
+Fork the repo you want NightShift to look after, clone **your fork** (so commits belong to you), and import it into SonarQube Cloud.
 
-- **Omega** (`@omega/core`) — Agent orchestration, tool definitions, multi-agent coordination
-- **Tirion** — AI coding agent with SonarQube integration (Vortex)
-- **SonarQube Cloud** — Code quality analysis and gating
-- **GitHub Actions** — CI/CD monitoring
-- **TypeScript** — Agent implementation
-- **Node.js 22+** — Runtime
+```bash
+git clone https://github.com/<you>/<fork>.git ../formbricks
+```
+
+### 3. Configure
+
+```bash
+cp .env.example .env    # then fill it in, see Configuration below
+```
+
+### 4. Point Tirion at your models
+
+```bash
+# Example: NVIDIA NIM as Tirion's main model, via the OpenAI-compatible preset
+cat >> ~/.tirion/config/user-settings.toml <<'EOF'
+
+[provider_profiles.openai_compatible]
+base_url = "https://integrate.api.nvidia.com/v1"
+EOF
+echo "$NVIDIA_API_KEY"  | tirion auth set openai_compatible
+echo "$MISTRAL_API_KEY" | tirion auth set mistral       # optional fallbacks
+echo "$GEMINI_API_KEY"  | tirion auth set google
+echo "$OPENROUTER_API_KEY" | tirion auth set openrouter
+```
+
+Optional: `tirion vortex setup --cloud eu --organization <org> --project <key> < token.txt` connects Tirion to SonarQube directly. The organization has to have Vortex enabled.
+
+### 5. Verify
+
+```bash
+npx tsc --noEmit                      # typecheck
+node --import tsx src/self-test.ts    # checkpoint/resume self-test
+gh run list --repo <you>/<fork>       # GitHub access
+tirion vortex status                  # optional
+```
+
+## Configuration
+
+All settings live in `.env`, which is gitignored. `.env.example` lists them all.
+
+| Variable | Purpose |
+|---|---|
+| `SONAR_TOKEN`, `SONAR_ORG`, `SONAR_PROJECT`, `SONAR_BASE_URL` | SonarQube Cloud access and project |
+| `GITHUB_REPO` | Target fork, as `owner/name` |
+| `GH_TOKEN` | Optional: token for `gh` if you haven't run `gh auth login` |
+| `TARGET_REPO_PATH` | Absolute path to your local clone of the fork |
+| `OMEGA_MODEL` | Main model for the Omega agents, e.g. `openai:nvidia/nemotron-3-ultra-550b-a55b` |
+| `OPENAI_BASE_URL`, `OPENAI_API_KEY` | Point Omega's `openai:` route at any OpenAI-compatible endpoint (e.g. NVIDIA NIM) |
+| `OMEGA_FALLBACK_MODELS` | Comma-separated models the agents try in order when the main one fails |
+| `TIRION_BIN` | Tirion binary (default `tirion`) |
+| `TIRION_BUILD_PROVIDER_PROFILE`, `TIRION_BUILD_BASE_MODEL` | Tirion's main provider profile and model |
+| `TIRION_FALLBACKS` | Comma-separated `profile/model` entries Tirion tries in order |
+| `TIRION_FULL_ACCESS_AVAILABLE` | Must be `1`: NightShift runs Tirion with `--access full`, limited to the target repo |
+| `NVIDIA_API_KEY`, `MISTRAL_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY` | Provider keys (Omega reads them directly) |
+| `CYCLE_INTERVAL_MS` | Time between cycles (default 3 min; 15 min suits free tiers) |
+| `TIRION_TIMEOUT_MS` | Time limit for one Tirion fix (default 5 min) |
+| `EXCLUDE_PATHS` | Regex of paths that must never be edited (default SQL files and migration directories) |
+| `QUOTA_BACKOFF_MS` | Pause when every model is out of quota (default 1 hour) |
+| `STATE_FILE`, `LOG_FILE` | Default `state.json`, `run.log` |
+
+## Running it
+
+```bash
+npm start            # run the agent (Ctrl+C to stop; writes morning-report.md on exit)
+npm run dashboard    # in another terminal: http://127.0.0.1:5174
+```
+
+**Pull-the-plug test:** start it, let it handle an issue or two, `kill -9` it, then run `npm start` again. It resumes from the next pending issue. `src/self-test.ts` checks the same logic offline.
+
+Review the night's work in the dashboard's **Commits** tab, or with `git log origin/main..HEAD` in the target repo, and push the commits you want to keep.
+
+## Project layout
+
+```
+src/
+  index.ts            orchestrator loop: CI → one issue → checkpoint → sleep; report on exit
+  config.ts           .env loader and settings
+  agents/
+    watcher.ts        Omega agent: finds and diagnoses failed CI runs
+    fixer.ts          Omega agent: briefs Tirion, reviews the diff, commits or skips
+    reporter.ts       Omega agent: writes morning-report.md
+  tools/
+    omega-tools.ts    tools exposed to the agents (CI, git, SonarQube, Tirion)
+    tirion.ts         headless Tirion runner with model fallbacks
+    run-agent.ts      Omega runAgent with model fallbacks
+    sonarqube.ts      SonarQube Cloud API (issues, metrics, quality gate)
+    github.ts         gh CLI and git helpers
+    state.ts          checkpointed run state (state.json)
+    logger.ts         run.log
+  self-test.ts        offline checkpoint/resume test
+dashboard/            React + Vite + Recharts dashboard with a local read-only API
+simulator/            GitHub Actions workflow that introduces known issues for demos
+```
+
+## CI failure simulator
+
+For demos, `simulator/nightshift-simulator.yml` is a GitHub Actions workflow that pushes a commit with a known issue every 30 minutes, standing in for "someone pushed bad code at 3 a.m." NightShift's detection, diagnosis and fix are real and autonomous; the simulator only supplies the problems. To use it, copy the workflow into the target repo's `.github/workflows/`.
+
+## Known limitations
+
+- **Free models make weaker fixes.** Large open models catch obvious false positives, but they sometimes produce clumsy changes. Review commits before pushing.
+- **One issue per cycle.** At 15-minute cycles that's about 30 issues a night. Shorter cycles burn through free quotas faster.
+- **No automatic PRs.** Fixes are committed locally. `src/tools/github.ts` has a `createPR` helper that isn't wired into the loop yet.
+- **Reporter accuracy.** The morning report is written by an LLM from the run summary. Treat severities and metric commentary as a summary, and check the dashboard for exact data.
 
 ## License
 
