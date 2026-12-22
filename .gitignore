@@ -1,0 +1,9 @@
+node_modules/
+dist/
+state.json
+run.log
+morning-report.md
+.env
+.DS_Store
+test-state.json
+test-run.log

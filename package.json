@@ -1,0 +1,19 @@
+{
+  "name": "nightshift-oncall",
+  "version": "1.0.0",
+  "description": "Autonomous overnight CI guardian + code health agent for the NightShift hackathon",
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "start": "node --import tsx src/index.ts",
+    "dev": "node --import tsx --watch src/index.ts"
+  },
+  "dependencies": {
+    "@omega/core": "file:../omega/packages/core",
+    "tsx": "^4.19.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.0"
+  }
+}
