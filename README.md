@@ -91,6 +91,8 @@ npm start
 | `TARGET_REPO_PATH` | Local path to the cloned target repo |
 | `OMEGA_MODEL` | LLM model string (e.g., `openrouter:anthropic/claude-sonnet-5.6`) |
 | `TIRION_BIN` | Path to Tirion binary (default: `tirion`) |
+| `TIRION_BUILD_PROVIDER_PROFILE` / `TIRION_BUILD_BASE_MODEL` | Provider and model Tirion uses (e.g. `openrouter` / `anthropic/claude-sonnet-5.6`); store the key with `tirion auth set openrouter` |
+| `GH_TOKEN` | Optional: token for the `gh` CLI if you haven't run `gh auth login` |
 
 ## How It Works
 
