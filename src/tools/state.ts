@@ -66,8 +66,26 @@ export function checkpoint(state: RunState): void {
   renameSync(tmp, config.stateFile);
 }
 
+const SEVERITY_RANK: Record<string, number> = { BLOCKER: 0, CRITICAL: 1, MAJOR: 2, MINOR: 3, INFO: 4 };
+
+/**
+ * Next backlog issue to work on (CI failures are handled in their own step). In "diverse" mode (default) an
+ * issue whose rule hasn't been attempted yet beats one whose rule has, so a night covers many
+ * kinds of problems instead of 100 copies of one rule; ties go to severity, then backlog order.
+ * "severity" mode is plain severity order. An issue left "in_progress" by a crash is retried.
+ */
 export function getNextPending(state: RunState): Issue | undefined {
-  return state.issues.find(i => i.status === "pending");
+  const open = state.issues.filter(i => i.status === "pending" || i.status === "in_progress");
+  if (open.length === 0) return undefined;
+
+  const attempted = new Set(state.issues.filter(i => i.status === "fixed" || i.status === "skipped").map(i => i.rule));
+  const diverse = config.issueOrder !== "severity";
+  const order = new Map(state.issues.map((i, idx) => [i.id, idx]));
+  return [...open].sort((a, b) =>
+    (diverse ? Number(attempted.has(a.rule)) - Number(attempted.has(b.rule)) : 0)
+    || (SEVERITY_RANK[a.severity] ?? 9) - (SEVERITY_RANK[b.severity] ?? 9)
+    || order.get(a.id)! - order.get(b.id)!
+  )[0];
 }
 
 export function addIssues(state: RunState, issues: Issue[]): number {

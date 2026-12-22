@@ -36,9 +36,9 @@ assert(state.runId.startsWith("nightshift-"), "Run ID generated");
 
 // 2. Add issues
 const testIssues: Issue[] = [
-  { id: "test-1", source: "sonarqube", rule: "js:S1854", file: "src/app.ts", line: 10, message: "Remove unused variable", severity: "MAJOR", status: "pending" },
+  { id: "test-1", source: "sonarqube", rule: "js:S1854", file: "src/app.ts", line: 10, message: "Remove unused variable", severity: "BLOCKER", status: "pending" },
   { id: "test-2", source: "sonarqube", rule: "js:S3776", file: "src/utils.ts", line: 20, message: "Reduce complexity", severity: "CRITICAL", status: "pending" },
-  { id: "test-3", source: "ci_failure", message: "Test assertion failed in auth.test.ts", severity: "BLOCKER", status: "pending" },
+  { id: "test-3", source: "ci_failure", message: "Test assertion failed in auth.test.ts", severity: "MAJOR", status: "pending" },
 ];
 const added = addIssues(state, testIssues);
 assert(added === 3, "Added 3 issues");
