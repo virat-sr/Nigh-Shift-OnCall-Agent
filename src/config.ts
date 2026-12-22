@@ -33,7 +33,7 @@ export const config = {
   targetRepoPath: env.TARGET_REPO_PATH ?? "", // local path to forked repo
 
   // Omega model
-  omegaModel: env.OMEGA_MODEL ?? "openrouter:anthropic/claude-sonnet-4",
+  omegaModel: env.OMEGA_MODEL ?? "openrouter:anthropic/claude-sonnet-5.6",
 
   // Run config
   cycleIntervalMs: Number(env.CYCLE_INTERVAL_MS ?? 180_000), // 3 min between cycles

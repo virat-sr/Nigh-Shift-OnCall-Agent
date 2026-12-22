@@ -89,7 +89,7 @@ npm start
 | `SONAR_PROJECT` | SonarQube project key |
 | `GITHUB_REPO` | Target repo (owner/name) |
 | `TARGET_REPO_PATH` | Local path to the cloned target repo |
-| `OMEGA_MODEL` | LLM model string (e.g., `openrouter:anthropic/claude-sonnet-4`) |
+| `OMEGA_MODEL` | LLM model string (e.g., `openrouter:anthropic/claude-sonnet-5.6`) |
 | `TIRION_BIN` | Path to Tirion binary (default: `tirion`) |
 
 ## How It Works
