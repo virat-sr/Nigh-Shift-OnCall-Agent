@@ -25,6 +25,9 @@ export interface RunState {
   ciCheckedAt?: string;
   unflushedFixes: number;
   metrics: { before: Metrics | null; after: Metrics | null };
+  branch?: string;
+  lastPushedSha?: string;
+  prUrl?: string;
 }
 
 export interface Commit {

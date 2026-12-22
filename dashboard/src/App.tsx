@@ -99,7 +99,7 @@ export default function App() {
             {ov.process.running ? <>Running{cycleNo && ` · cycle ${cycleNo}`}</> : "Stopped"}
           </div>
           {ov.process.running && nextAt && (
-            <span className="muted small">{nextAt > now ? `next cycle in ${fmtDur(Math.round((nextAt - now) / 1000))}` : "cycle in progress…"}</span>
+            <span className="muted small next-cycle">{nextAt > now ? `next cycle in ${fmtDur(Math.round((nextAt - now) / 1000))}` : "cycle in progress…"}</span>
           )}
           <button className={`btn ${live ? "btn-on" : ""}`} onClick={() => setLive(!live)} title="Auto-refresh every 5s">
             {live ? "● Live" : "❚❚ Paused"}
@@ -152,11 +152,19 @@ export default function App() {
               <Kpi label="Success rate" value={successRate === null ? "—" : `${successRate}%`} icon="◎" hint={`${n.fixed} of ${attempted} attempted`} />
               <Kpi label="Runtime" value={runtimeLabel} icon="⏱" hint={`active over ${sessions} session${sessions === 1 ? "" : "s"} · run started ${fmtHM(wallMs)} ago`} />
               <Kpi label="CI failures" value={`${n.ciFixed}/${n.ci}`} icon="⚙" hint="Fixed / detected this run" />
-              <div className="kpi">
-                <div className="kpi-label"><span aria-hidden>⇪</span> Unpushed</div>
-                <div className="kpi-value">{ov.commits.length}</div>
-                <div className="kpi-hint">local fix commits to review</div>
-              </div>
+              {ov.state?.prUrl ? (
+                <a className="kpi clickable" href={ov.state.prUrl} target="_blank" rel="noreferrer">
+                  <div className="kpi-label"><span aria-hidden>⇪</span> In draft PR</div>
+                  <div className="kpi-value">{ov.commits.length}</div>
+                  <div className="kpi-hint">fix commits on {ov.state.branch} · PR #{ov.state.prUrl.split("/").pop()} ↗</div>
+                </a>
+              ) : (
+                <div className="kpi">
+                  <div className="kpi-label"><span aria-hidden>⇪</span> Unpushed</div>
+                  <div className="kpi-value">{ov.commits.length}</div>
+                  <div className="kpi-hint">local fix commits to review</div>
+                </div>
+              )}
             </section>
 
             <div className="grid">

@@ -175,7 +175,9 @@ export function CommitsPanel({ ov }: { ov: Overview }) {
       </div>
       {ov.commits.length > 0 && (
         <div className="note">
-          <span aria-hidden>ⓘ</span> {ov.commits.length === 1 ? "This commit is" : `These ${ov.commits.length} commits are`} local only. Review the diffs, then push the ones you want to keep.
+          <span aria-hidden>ⓘ</span> {ov.state?.prUrl
+            ? <>{ov.commits.length === 1 ? "This commit is" : `These ${ov.commits.length} commits are`} on <span className="mono">{ov.state.branch}</span>, in <a href={ov.state.prUrl} target="_blank" rel="noreferrer">draft PR #{ov.state.prUrl.split("/").pop()}</a>. New fixes are pushed as they're made; nothing goes to main.</>
+            : <>{ov.commits.length === 1 ? "This commit is" : `These ${ov.commits.length} commits are`} local only. They're pushed to a branch on the next cycle.</>}
         </div>
       )}
       {ov.commits.length > 0 && (
