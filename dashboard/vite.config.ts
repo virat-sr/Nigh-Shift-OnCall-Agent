@@ -52,9 +52,15 @@ async function commits(repo: string) {
       list.push({ sha, short, author, date, subject, files: 0, insertions: 0, deletions: 0 });
     } else if (line.trim() && list.length) {
       const c = list[list.length - 1];
-      c.files = Number(/(\d+) files? changed/.exec(line)?.[1] ?? 0);
-      c.insertions = Number(/(\d+) insertions?/.exec(line)?.[1] ?? 0);
-      c.deletions = Number(/(\d+) deletions?/.exec(line)?.[1] ?? 0);
+      // " 3 files changed, 10 insertions(+), 2 deletions(-)": parse each comma part with an anchored regex
+      for (const part of line.split(",")) {
+        const m = /^\s*(\d+) (file|insertion|deletion)/.exec(part);
+        if (!m) continue;
+        const n = Number(m[1]);
+        if (m[2] === "file") c.files = n;
+        else if (m[2] === "insertion") c.insertions = n;
+        else c.deletions = n;
+      }
     }
   }
   return list;

@@ -73,8 +73,8 @@ async function handleCIFailures(state: RunState): Promise<number> {
     let failures: Array<{ runId: number; diagnosis: string }> = [];
     try {
       // Try to extract JSON from the response
-      const match = content.match(/\[[\s\S]*\]/);
-      if (match) failures = JSON.parse(match[0]);
+      const start = content.indexOf("["), end = content.lastIndexOf("]");
+      if (start !== -1 && end > start) failures = JSON.parse(content.slice(start, end + 1));
     } catch {
       // Not JSON — no failures or couldn't parse
     }

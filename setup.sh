@@ -13,14 +13,14 @@ command -v pnpm >/dev/null 2>&1 || { echo "Installing pnpm..."; npm install -g -
 command -v gh >/dev/null 2>&1 || { echo "ERROR: GitHub CLI (gh) required"; exit 1; }
 
 NODE_VERSION=$(node -v | cut -d'v' -f2 | cut -d'.' -f1)
-if [ "$NODE_VERSION" -lt 22 ]; then
+if [[ "$NODE_VERSION" -lt 22 ]]; then
   echo "ERROR: Node.js 22+ required, got v$NODE_VERSION"
   exit 1
 fi
 
 # 2. Clone and build Omega (if not already done)
 OMEGA_DIR="${OMEGA_DIR:-../omega}"
-if [ ! -d "$OMEGA_DIR" ]; then
+if [[ ! -d "$OMEGA_DIR" ]]; then
   echo "Cloning Omega..."
   git clone https://github.com/future-agi/omega.git "$OMEGA_DIR"
 fi
@@ -52,7 +52,7 @@ else
 fi
 
 # 7. Check .env
-if [ ! -f .env ]; then
+if [[ ! -f .env ]]; then
   echo "⚠️ No .env file. Copy .env.example and fill in your tokens:"
   echo "   cp .env.example .env"
 fi

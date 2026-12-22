@@ -57,7 +57,7 @@ export default function App() {
 
   // Next cycle countdown from the last "Sleeping Ns" log line
   const sleep = [...log].reverse().find(e => /^Sleeping (\d+)s/.test(e.msg));
-  const nextAt = sleep?.ts ? new Date(sleep.ts).getTime() + Number(/(\d+)s/.exec(sleep.msg)![1]) * 1000 : null;
+  const nextAt = sleep?.ts ? new Date(sleep.ts).getTime() + Number(/^Sleeping (\d+)s/.exec(sleep.msg)![1]) * 1000 : null;
   const lastCycle = [...log].reverse().find(e => /^--- Cycle \d+/.test(e.msg));
   const cycleNo = lastCycle ? /Cycle (\d+)/.exec(lastCycle.msg)![1] : null;
   const stoppedLine = [...log].reverse().find(e => /Received SIG|Fatal/.test(e.msg));

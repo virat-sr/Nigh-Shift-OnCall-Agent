@@ -246,7 +246,12 @@ export function ActivityPanel({ log }: { log: LogEntry[] }) {
         {rows.map(e => {
           const long = e.msg.length > 160;
           return (
-            <div key={e.i} className={`log-row ${long ? "clickable" : ""}`} onClick={() => long && setOpen(open === e.i ? null : e.i)}>
+            <div key={e.i} className={`log-row ${long ? "clickable" : ""}`}
+              {...(long ? {
+                role: "button", tabIndex: 0, "aria-expanded": open === e.i,
+                onClick: () => setOpen(open === e.i ? null : e.i),
+                onKeyDown: (ev: React.KeyboardEvent) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); setOpen(open === e.i ? null : e.i); } },
+              } : {})}>
               <span className="log-ts mono">{e.ts ? new Date(e.ts).toLocaleTimeString() : ""}</span>
               <span className={`lvl lvl-${e.level.toLowerCase()}`}>{e.level}</span>
               <span className={`log-msg ${open === e.i ? "full" : ""}`}>{e.msg}</span>

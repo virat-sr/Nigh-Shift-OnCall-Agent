@@ -15,9 +15,9 @@ gh auth status 2>/dev/null || { echo "⚠️  Run: gh auth login"; }
 
 # 3. Clone & build Omega (sibling directory)
 OMEGA_DIR="${OMEGA_DIR:-../omega}"
-if [ ! -d "$OMEGA_DIR/packages/core/dist" ]; then
+if [[ ! -d "$OMEGA_DIR/packages/core/dist" ]]; then
   echo "Cloning Omega..."
-  [ -d "$OMEGA_DIR" ] || git clone --depth 1 https://github.com/future-agi/omega.git "$OMEGA_DIR"
+  [[ -d "$OMEGA_DIR" ]] || git clone --depth 1 https://github.com/future-agi/omega.git "$OMEGA_DIR"
   echo "Building Omega..."
   cd "$OMEGA_DIR"
   pnpm install --frozen-lockfile
@@ -34,7 +34,7 @@ npm install --ignore-scripts
 
 # 6. Clone formbricks (if not already)
 FORMBRICKS_DIR="${FORMBRICKS_DIR:-../formbricks}"
-if [ ! -d "$FORMBRICKS_DIR" ]; then
+if [[ ! -d "$FORMBRICKS_DIR" ]]; then
   echo "Cloning Formbricks..."
   git clone --depth 1 https://github.com/formbricks/formbricks.git "$FORMBRICKS_DIR"
 fi

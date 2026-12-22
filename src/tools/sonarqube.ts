@@ -71,7 +71,7 @@ export async function getSonarMetrics(): Promise<Record<string, string | number>
 
   const metrics: Record<string, string | number> = {};
   for (const m of data.component.measures) {
-    metrics[m.metric] = isNaN(Number(m.value)) ? m.value : Number(m.value);
+    metrics[m.metric] = Number.isNaN(Number(m.value)) ? m.value : Number(m.value);
   }
   return metrics;
 }
