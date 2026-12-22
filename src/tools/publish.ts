@@ -9,6 +9,7 @@ import { checkpoint, type RunState } from "./state.js";
 let persist: (s: RunState) => void = checkpoint;
 export function setPersist(fn: (s: RunState) => void): void { persist = fn; }
 import { generateReport } from "../report.js";
+import { notifyReport } from "./notify.js";
 
 const localDate = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -92,6 +93,7 @@ export async function publishReport(state: RunState, why: string): Promise<void>
   } else {
     log("INFO", `Morning report saved to ${file} (no PR yet to post it on)`);
   }
+  await notifyReport(report, state.prUrl);
   state.reportPublishedOn = localDate();
   persist(state);
 }

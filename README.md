@@ -1,6 +1,6 @@
 # 🌙 NightShift On-Call
 
-**An overnight on-call engineer for your repo.** NightShift watches CI, works through your SonarQube backlog one issue at a time, has an AI coding agent fix the code, rejects fixes that only game the rule, and saves its progress after every step. In the morning you get a draft pull request with one commit per fix, a morning report posted on it at 8 AM, and a live dashboard of everything it tried.
+**An overnight on-call engineer for your repo.** NightShift watches CI, works through your SonarQube backlog one issue at a time, has an AI coding agent fix the code, rejects fixes that only game the rule, and saves its progress after every step. In the morning you get a draft pull request with one commit per fix, a morning report at 8 AM on the PR, in Slack and by email, and a live dashboard of everything it tried.
 
 > Built for the [WeMakeDevs NightShift Hackathon](https://www.wemakedevs.org/hackathons/nightshift) with **Omega** (agent orchestration), **Tirion** (coding agent) and **SonarQube Cloud** (detection and validation).
 
@@ -252,6 +252,8 @@ All settings live in `.env`, which is gitignored. `.env.example` lists them all.
 | `MAX_TIRION_ATTEMPTS` | Tirion calls allowed per issue before it's skipped (default 2), so one hard issue can't eat the night |
 | `PUSH_BRANCH` | `true` (default): push each fix to the run's branch and keep one draft PR. `false`: local commits only |
 | `BRANCH_PREFIX` | Branch name prefix (default `nightshift/`, giving `nightshift/<date>`) |
+| `SLACK_WEBHOOK_URL` | Slack incoming webhook; when set, the morning report is posted to that channel |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `MAIL_TO` | Email delivery over SMTP (Gmail: `smtp.gmail.com`, port 465, an App Password). `MAIL_TO` takes a comma-separated list |
 | `REPORT_AT` | Local time to publish the full morning report on the PR (default `08:00`; `off` disables it) |
 | `ISSUE_ORDER` | `diverse` (default): prefer rules not attempted yet, then severity, so a night covers many kinds of issues. `severity`: strict severity order |
 | `EXCLUDE_PATHS` | Regex of paths that must never be edited (default SQL files and migration directories) |
@@ -266,12 +268,13 @@ npm start            # run the agent (Ctrl+C to stop; writes morning-report.md o
 npm run night        # same, wrapped in macOS `caffeinate` so the Mac doesn't idle-sleep mid-run
 npm run dashboard    # in another terminal: http://127.0.0.1:5174
 npm run report       # write morning-report.md from state.json now (safe while the agent runs)
-npm run report -- --publish   # push fixes, open the draft PR if needed, post the report on it
+npm run report -- --publish   # push fixes, open the draft PR if needed, post the report on it, send it to Slack/email
+npm run report -- --test-notify   # send the current report to Slack/email to check your settings
 ```
 
 **Where the fixes and the report go:**
 - **Fixes:** each fix is committed in the target repo, then pushed to a branch for the run, such as `nightshift/2026-12-22`. The push never touches `main`. On the first push the agent opens **one draft PR** for the run and keeps adding to it. A failed push only logs a warning; the commit stays local and is pushed next cycle, or on the next start after a crash.
-- **Morning report:** `morning-report.md` is rewritten after every cycle with a plain summary, so a report exists even after a hard crash. At `REPORT_AT` (default 08:00, local time) the Omega reporter agent writes the full report, posts it as a comment on the run's PR, and saves a dated copy in `runs/`. It also writes the full report on Ctrl+C. To publish at any other time, run `npm run report -- --publish`.
+- **Morning report:** `morning-report.md` is rewritten after every cycle with a plain summary, so a report exists even after a hard crash. At `REPORT_AT` (default 08:00, local time) the Omega reporter agent writes the full report, posts it as a comment on the run's PR, sends it to **Slack** and **email** if configured, and saves a dated copy in `runs/`. It also writes the full report on Ctrl+C. To publish at any other time, run `npm run report -- --publish`.
 
 **Overnight on a Mac:** use `npm run night` and keep the Mac plugged in with the lid open (or an external display attached). A sleeping Mac pauses the agent; closing the lid on battery forces sleep even with `caffeinate`.
 
