@@ -31,6 +31,10 @@ export interface RunState {
   issues: Issue[];
   ciCheckedAt?: string;  // last time we checked CI
   unflushedFixes: number; // fixes not yet in a PR
+  branch?: string;         // remote branch this run pushes fixes to
+  lastPushedSha?: string;  // target repo HEAD last pushed to that branch
+  prUrl?: string;          // draft PR for this run
+  reportPublishedOn?: string; // YYYY-MM-DD of the last scheduled report publish
   metrics: {
     before: Record<string, string | number> | null;
     after: Record<string, string | number> | null;

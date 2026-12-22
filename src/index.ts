@@ -24,22 +24,23 @@ import { loadState, checkpoint, getNextPending, addIssues, markFixed, markSkippe
 import { getSonarIssues, getSonarMetrics } from "./tools/sonarqube.js";
 import { watcherAgent } from "./agents/watcher.js";
 import { fixerAgent } from "./agents/fixer.js";
-import { reporterAgent } from "./agents/reporter.js";
-import { writeFileSync } from "node:fs";
+import { generateReport, writeBasicReport } from "./report.js";
+import { pushFixes, publishReport, reportIsDue } from "./tools/publish.js";
 
 // --- Graceful shutdown ---
 let running = true;
 let state: RunState;
 
 function shutdown(signal: string) {
-  if (!running) return; // second signal while already shutting down
+  if (!running) { log("WARN", `Second ${signal}: exiting now`); process.exit(0); }
   log("INFO", `Received ${signal}, checkpointing and exiting...`);
   running = false;
   if (state) checkpoint(state); // an issue being fixed is saved as in_progress and resumes next start
   const killed = killActiveTirion();
   if (killed) log("INFO", `Stopped ${killed} running Tirion process(es)`);
-  // Give the interrupted fix a moment to unwind and discard its half-made edits, then exit.
-  setTimeout(() => process.exit(0), 3000).unref();
+  if (state) writeBasicReport(state); // a report exists even if the reporter agent never finishes
+  // Let the loop unwind and the reporter agent write the full report; give up after 2 minutes.
+  setTimeout(() => { log("WARN", "Reporter took too long; keeping the basic report"); process.exit(0); }, 120_000).unref();
 }
 process.on("SIGINT", () => shutdown("SIGINT"));
 process.on("SIGTERM", () => shutdown("SIGTERM"));
@@ -229,55 +230,6 @@ async function fixNextSonarIssue(state: RunState): Promise<boolean> {
   return true;
 }
 
-async function generateReport(state: RunState): Promise<void> {
-  log("INFO", "Generating morning report...");
-
-  const fixed = state.issues.filter(i => i.status === "fixed");
-  const skipped = state.issues.filter(i => i.status === "skipped");
-  const pending = state.issues.filter(i => i.status === "pending");
-  const ciFixed = fixed.filter(i => i.source === "ci_failure");
-  const sonarFixed = fixed.filter(i => i.source === "sonarqube");
-
-  const stateJson = JSON.stringify({
-    runId: state.runId,
-    duration: `${state.startedAt} → ${new Date().toISOString()}`,
-    summary: { total: state.issues.length, fixed: fixed.length, skipped: skipped.length, pending: pending.length },
-    ciFailuresFixed: ciFixed.length,
-    sonarIssuesFixed: sonarFixed.length,
-    metricsBefore: state.metrics.before,
-  }, null, 2);
-
-  try {
-    const result = await runAgentWithFallback(reporterAgent, stateJson);
-    const report = textOf(result.content) || "Report generation failed.";
-    writeFileSync("morning-report.md", report);
-    log("INFO", "Morning report written to morning-report.md");
-  } catch (err) {
-    // Fallback: write a basic report without the agent
-    const report = `# NightShift Morning Report
-
-**Run:** ${state.runId}
-**Duration:** ${state.startedAt} → ${new Date().toISOString()}
-
-## Summary
-- **Fixed:** ${fixed.length} issues
-- **Skipped:** ${skipped.length} issues
-- **Remaining:** ${pending.length} issues
-
-### CI Failures Handled: ${ciFixed.length}
-${ciFixed.map(i => `- ✅ ${i.message.slice(0, 80)}`).join("\n") || "None"}
-
-### Code Quality Fixes: ${sonarFixed.length}
-${sonarFixed.map(i => `- ✅ [${i.severity}] ${i.rule}: ${i.message.slice(0, 60)}`).join("\n") || "None"}
-
-### Skipped (needs human attention): ${skipped.length}
-${skipped.map(i => `- ⚠️ [${i.severity}] ${i.message.slice(0, 60)} — ${i.skipReason?.slice(0, 40) ?? "unknown"}`).join("\n") || "None"}
-`;
-    writeFileSync("morning-report.md", report);
-    log("WARN", `Reporter agent failed (${err}), wrote fallback report`);
-  }
-}
-
 // --- Entry point ---
 
 async function main() {
@@ -322,6 +274,7 @@ async function main() {
     checkpoint(state);
   }
 
+  await pushFixes(state); // push anything a crashed run committed but never pushed
   log("INFO", `Queue: ${state.issues.filter(i => i.status === "pending").length} pending issues`);
   log("INFO", "Entering main loop. Kill with Ctrl+C to checkpoint and exit.\n");
 
@@ -354,6 +307,9 @@ async function main() {
     const skipped = state.issues.filter(i => i.status === "skipped").length;
     const pending = state.issues.filter(i => i.status === "pending").length;
     log("INFO", `Progress: ${fixed} fixed, ${skipped} skipped, ${pending} pending | unflushed: ${state.unflushedFixes}`);
+    writeBasicReport(state); // keeps morning-report.md current, even after a hard crash
+    await pushFixes(state);  // new fix commits go to the run's branch and draft PR
+    if (reportIsDue(state)) await publishReport(state, `scheduled ${config.reportAt}`);
 
     // Sleep until next cycle
     if (running) {

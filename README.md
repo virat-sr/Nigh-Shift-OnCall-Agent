@@ -1,6 +1,6 @@
 # 🌙 NightShift On-Call
 
-**An overnight on-call engineer for your repo.** NightShift watches CI, works through your SonarQube backlog one issue at a time, has an AI coding agent fix the code, rejects fixes that only game the rule, and saves its progress after every step. In the morning you get reviewable commits, a morning report, and a live dashboard of everything it tried.
+**An overnight on-call engineer for your repo.** NightShift watches CI, works through your SonarQube backlog one issue at a time, has an AI coding agent fix the code, rejects fixes that only game the rule, and saves its progress after every step. In the morning you get a draft pull request with one commit per fix, a morning report posted on it at 8 AM, and a live dashboard of everything it tried.
 
 > Built for the [WeMakeDevs NightShift Hackathon](https://www.wemakedevs.org/hackathons/nightshift) with **Omega** (agent orchestration), **Tirion** (coding agent) and **SonarQube Cloud** (detection and validation).
 
@@ -250,6 +250,9 @@ All settings live in `.env`, which is gitignored. `.env.example` lists them all.
 | `CYCLE_INTERVAL_MS` | Time between cycles (default 3 min; 15 min suits free tiers) |
 | `TIRION_TIMEOUT_MS` | Time limit for one Tirion fix (default 5 min) |
 | `MAX_TIRION_ATTEMPTS` | Tirion calls allowed per issue before it's skipped (default 2), so one hard issue can't eat the night |
+| `PUSH_BRANCH` | `true` (default): push each fix to the run's branch and keep one draft PR. `false`: local commits only |
+| `BRANCH_PREFIX` | Branch name prefix (default `nightshift/`, giving `nightshift/<date>`) |
+| `REPORT_AT` | Local time to publish the full morning report on the PR (default `08:00`; `off` disables it) |
 | `ISSUE_ORDER` | `diverse` (default): prefer rules not attempted yet, then severity, so a night covers many kinds of issues. `severity`: strict severity order |
 | `EXCLUDE_PATHS` | Regex of paths that must never be edited (default SQL files and migration directories) |
 | `QUOTA_BACKOFF_MS`, `QUOTA_BACKOFF_JITTER_MS` | Pause when every model is out of quota: 15 min plus up to 5 min of random jitter (defaults) |
@@ -262,7 +265,13 @@ All settings live in `.env`, which is gitignored. `.env.example` lists them all.
 npm start            # run the agent (Ctrl+C to stop; writes morning-report.md on exit)
 npm run night        # same, wrapped in macOS `caffeinate` so the Mac doesn't idle-sleep mid-run
 npm run dashboard    # in another terminal: http://127.0.0.1:5174
+npm run report       # write morning-report.md from state.json now (safe while the agent runs)
+npm run report -- --publish   # push fixes, open the draft PR if needed, post the report on it
 ```
+
+**Where the fixes and the report go:**
+- **Fixes:** each fix is committed in the target repo, then pushed to a branch for the run, such as `nightshift/2026-12-22`. The push never touches `main`. On the first push the agent opens **one draft PR** for the run and keeps adding to it. A failed push only logs a warning; the commit stays local and is pushed next cycle, or on the next start after a crash.
+- **Morning report:** `morning-report.md` is rewritten after every cycle with a plain summary, so a report exists even after a hard crash. At `REPORT_AT` (default 08:00, local time) the Omega reporter agent writes the full report, posts it as a comment on the run's PR, and saves a dated copy in `runs/`. It also writes the full report on Ctrl+C. To publish at any other time, run `npm run report -- --publish`.
 
 **Overnight on a Mac:** use `npm run night` and keep the Mac plugged in with the lid open (or an external display attached). A sleeping Mac pauses the agent; closing the lid on battery forces sleep even with `caffeinate`.
 
@@ -318,7 +327,7 @@ For demos, `simulator/nightshift-simulator.yml` is a GitHub Actions workflow tha
 
 - **Free models make weaker fixes.** Large open models catch obvious false positives, but they sometimes produce clumsy changes. Review commits before pushing.
 - **One issue per cycle.** At the default 5-minute cycles that's up to about 12 attempts an hour, fewer when Tirion takes longer. Shorter cycles burn through free quotas faster.
-- **No automatic PRs.** Fixes are committed locally. `src/tools/github.ts` has a `createPR` helper that isn't wired into the loop yet.
+- **One PR per run, not per fix.** All of a night's fixes land in one draft PR. Reviewers drop the commits they don't want before merging.
 - **Reporter accuracy.** The morning report is written by an LLM from the run summary. Treat severities and metric commentary as a summary, and check the dashboard for exact data.
 
 ## License
