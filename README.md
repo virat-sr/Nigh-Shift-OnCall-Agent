@@ -124,7 +124,8 @@ An overnight agent with write access to a codebase needs guard rails. NightShift
 | **Outcome = a real commit** | The loop compares the target repo's `HEAD` before and after, rather than trusting how the agent words its answer. |
 | **No rule-gaming** | The Fixer is told to skip, not commit, tautological assertions (`expect(true).toBe(true)`), suppression comments, fixes that drop useful behaviour or diagnostics, and false positives. |
 | **Clean tree between issues** | Edits left by a skipped attempt are discarded, so one issue's half-fix never leaks into the next. |
-| **Quota backoff** | When every model is rate-limited or out of credits, the issue goes back in the queue and the loop pauses (`QUOTA_BACKOFF_MS`, default 1 hour) instead of marking the backlog skipped. |
+| **Jittered retries** | A per-minute 429, a 5xx or an empty reply is retried on the same model with exponential backoff and random jitter; daily caps and missing plans move straight to the next model. |
+| **Quota backoff** | When every model is out of quota, the issue goes back in the queue and the loop pauses about 15–20 min (jittered) instead of marking the backlog skipped. |
 | **Checkpoint after every action** | A crash or `kill -9` loses at most the issue in flight. |
 | **Local commits** | Fixes are committed in your local clone of the target repo. Nothing is pushed or merged automatically. |
 
@@ -140,7 +141,7 @@ flowchart LR
     D -->|all exhausted| E["Requeue issue<br/>pause 1h"]
 ```
 
-A single Tirion fix can take 15–30 model requests and several hundred thousand input tokens, so per-day request caps run out fast. That's why a per-minute limit like NVIDIA's goes first.
+Transient errors (per-minute 429s, overloads, empty replies) are retried on the same model with jittered exponential backoff before the chain moves on. A single Tirion fix can take 15–30 model requests and several hundred thousand input tokens, so per-day request caps run out fast. That's why a per-minute limit like NVIDIA's goes first.
 
 ## Dashboard
 
@@ -250,7 +251,8 @@ All settings live in `.env`, which is gitignored. `.env.example` lists them all.
 | `MAX_TIRION_ATTEMPTS` | Tirion calls allowed per issue before it's skipped (default 2), so one hard issue can't eat the night |
 | `ISSUE_ORDER` | `diverse` (default): prefer rules not attempted yet, then severity, so a night covers many kinds of issues. `severity`: strict severity order |
 | `EXCLUDE_PATHS` | Regex of paths that must never be edited (default SQL files and migration directories) |
-| `QUOTA_BACKOFF_MS` | Pause when every model is out of quota (default 1 hour) |
+| `QUOTA_BACKOFF_MS`, `QUOTA_BACKOFF_JITTER_MS` | Pause when every model is out of quota: 15 min plus up to 5 min of random jitter (defaults) |
+| `RETRY_MAX_ATTEMPTS`, `RETRY_BASE_MS`, `RETRY_JITTER_MS` | Same-model retries for transient failures (429 per-minute, 5xx, empty replies): 3 retries at 5s·2ⁿ plus up to 5s jitter (defaults) |
 | `STATE_FILE`, `LOG_FILE` | Default `state.json`, `run.log` |
 
 ## Running it

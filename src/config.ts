@@ -53,7 +53,12 @@ export const config = {
   maxFixesPerPr: Number(env.MAX_FIXES_PER_PR ?? 5),
   // "diverse": prefer rules not attempted yet (good for demos); "severity": strict severity order
   issueOrder: env.ISSUE_ORDER ?? "diverse",
-  quotaBackoffMs: Number(env.QUOTA_BACKOFF_MS ?? 3_600_000), // pause when every model is out of quota
+  quotaBackoffMs: Number(env.QUOTA_BACKOFF_MS ?? 900_000), // pause when every model is out of quota (+ jitter)
+  quotaBackoffJitterMs: Number(env.QUOTA_BACKOFF_JITTER_MS ?? 300_000),
+  // Same-model retries for transient failures (429 per-minute, 5xx, empty replies)
+  retryMaxAttempts: Number(env.RETRY_MAX_ATTEMPTS ?? 3),
+  retryBaseMs: Number(env.RETRY_BASE_MS ?? 5_000),
+  retryJitterMs: Number(env.RETRY_JITTER_MS ?? 5_000),
   // Files the agent must never edit. Applied DB migrations are immutable:
   // "fixing" style issues in them breaks fresh installs and migration checksums.
   excludePaths: new RegExp(env.EXCLUDE_PATHS ?? String.raw`(^|/)migrations?/|\.sql$`),

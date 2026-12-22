@@ -180,8 +180,9 @@ async function fixNextSonarIssue(state: RunState): Promise<boolean> {
     if (isQuotaError(err)) {
       // Every model is rate-limited or out of credits: not the issue's fault, so keep it queued.
       issue.status = "pending";
-      quotaBackoffUntil = Date.now() + config.quotaBackoffMs;
-      log("WARN", `All models are out of quota; ${issue.id} goes back in the queue. Pausing ${Math.round(config.quotaBackoffMs / 60000)} min.`);
+      const pause = config.quotaBackoffMs + Math.floor(Math.random() * config.quotaBackoffJitterMs);
+      quotaBackoffUntil = Date.now() + pause;
+      log("WARN", `All models are out of quota; ${issue.id} goes back in the queue. Pausing ${Math.round(pause / 60000)} min.`);
     } else {
       markSkipped(state, issue.id, String(err));
       log("ERROR", `Fix error for ${issue.id}: ${err}`);
