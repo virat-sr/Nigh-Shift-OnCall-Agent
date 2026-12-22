@@ -1,6 +1,7 @@
 {
   "name": "nightshift-oncall",
   "version": "1.0.0",
+  "license": "MIT",
   "description": "Autonomous overnight CI guardian + code health agent for the NightShift hackathon",
   "type": "module",
   "scripts": {
