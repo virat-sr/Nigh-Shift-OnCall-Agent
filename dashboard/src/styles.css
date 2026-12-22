@@ -222,3 +222,11 @@ dd { margin: 0; min-width: 0; }
 .md code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
 
 footer { margin-top: 24px; text-align: center; }
+
+/* ---------- working now ---------- */
+.working { margin-bottom: 16px; border-color: var(--accent); }
+.working h2 { display: inline-flex; align-items: center; gap: 8px; }
+.working-msg { font-weight: 500; }
+.working-last { margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spinner { width: 12px; height: 12px; border: 2px solid var(--accent); border-right-color: transparent; border-radius: 50%; display: inline-block; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }

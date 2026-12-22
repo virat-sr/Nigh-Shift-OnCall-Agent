@@ -62,6 +62,12 @@ export default function App() {
   const cycleNo = lastCycle ? /Cycle (\d+)/.exec(lastCycle.msg)![1] : null;
   const stoppedLine = [...log].reverse().find(e => /Received SIG|Fatal/.test(e.msg));
 
+  // Current attempt: the last "Fixing:" line with no outcome logged after it
+  const lastFixing = [...log].reverse().find(e => /^Fixing: /.test(e.msg));
+  const outcomeAfter = lastFixing && log.some(e => e.i > lastFixing.i && /^(Fixed|Skipped|Fix error)/.test(e.msg));
+  const current = ov.process.running && lastFixing && !outcomeAfter ? lastFixing : null;
+  const currentSteps = current ? log.filter(e => e.i > current.i && /Tirion stderr: tool:|Tirion: invoking|retry|trying /.test(e.msg)) : [];
+
   return (
     <div className="app">
       <header className="top">
@@ -110,6 +116,23 @@ export default function App() {
       <main>
         {tab === "overview" && (
           <>
+            {current && (
+              <section className="card working">
+                <div className="card-head">
+                  <h2><span className="spinner" aria-hidden /> Working on now</h2>
+                  <span className="muted">started {relTime(current.ts, now)} · {currentSteps.length} step{currentSteps.length === 1 ? "" : "s"} so far</span>
+                </div>
+                <div className="working-msg">{current.msg.replace(/^Fixing: /, "")}</div>
+                {currentSteps.length > 0 && (
+                  <div className="muted small mono working-last">
+                    latest: {currentSteps[currentSteps.length - 1].msg.replace(/^Tirion stderr: /, "").slice(0, 160)}
+                  </div>
+                )}
+              </section>
+            )}
+            {!current && ov.process.running && nextAt && nextAt > now && (
+              <div className="banner">Waiting for the next cycle in {fmtDur(Math.round((nextAt - now) / 1000))}. Each cycle checks CI, then works on one issue (highest severity first).</div>
+            )}
             <section className="kpis">
               <Kpi label="Fixed" value={n.fixed} tone="good" icon="✓" hint="Issues Tirion fixed and committed" onClick={() => goIssues({ status: "fixed" })} />
               <Kpi label="Skipped" value={n.skipped} tone="warn" icon="⤼" hint="Attempted but not fixable safely" onClick={() => goIssues({ status: "skipped" })} />
