@@ -60,7 +60,7 @@ async function ensurePR(state: RunState): Promise<void> {
   const existing = await gh(["pr", "list", "--repo", config.githubRepo, "--head", branch, "--state", "open", "--json", "url", "--jq", ".[0].url"]).catch(() => "");
   if (existing) { state.prUrl = existing; persist(state); return; }
   const url = await createPR({
-    title: `NightShift: overnight fixes (${branch.slice(config.branchPrefix.length)})`,
+    title: `fix: NightShift overnight code-quality fixes (${branch.slice(config.branchPrefix.length)})`, // conventional-commit title; repos often validate PR titles
     head: branch,
     body: [
       "Fixes made overnight by **NightShift On-Call**: Omega agents plan and review, Tirion makes each change, one commit per SonarQube issue or CI failure.",
