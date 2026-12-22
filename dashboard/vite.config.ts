@@ -27,6 +27,34 @@ const run = (cmd: string, args: string[], cwd?: string) =>
   new Promise<string>((res) =>
     execFile(cmd, args, { cwd, maxBuffer: 20 * 1024 * 1024, timeout: 15_000 }, (err, out) => res(err ? "" : out)));
 
+/**
+ * Run-wide stats from the WHOLE run.log (the /api/log feed is capped at the last 2000 lines,
+ * which Tirion's tool-call lines fill within an hour). Only entries since the run's start count.
+ * Sessions: each "Agent Starting" banner to the last line before the next one.
+ */
+let statsCache: { key: string; data: unknown } = { key: "", data: null };
+function runStats(logFile: string, startedAt: string | undefined) {
+  const text = readText(logFile) ?? "";
+  const key = `${text.length}|${startedAt}`;
+  if (statsCache.key === key) return statsCache.data;
+  const since = startedAt ? Date.parse(startedAt) - 60_000 : 0; // the startup banner is logged just before the state is created
+  const sessions: { start: number; end: number }[] = [];
+  const progress: { t: number; fixed: number; skipped: number }[] = [];
+  let fixed = 0, skipped = 0;
+  for (const line of text.split("\n")) {
+    if (line.charCodeAt(0) !== 91) continue; // "["
+    const t = Date.parse(line.slice(1, 25));
+    if (!Number.isFinite(t) || t < since) continue;
+    const msg = line.slice(line.indexOf("] ", 27) + 2);
+    if (msg.startsWith("=== NightShift On-Call Agent Starting")) sessions.push({ start: t, end: t });
+    else if (sessions.length) sessions[sessions.length - 1].end = t;
+    if (/^(Fixed|CI fix applied):/.test(msg)) progress.push({ t, fixed: ++fixed, skipped });
+    else if (/^(Skipped|CI fix skipped):|^Fix error for /.test(msg)) progress.push({ t, fixed, skipped: ++skipped });
+  }
+  statsCache = { key, data: { sessions, progress } };
+  return statsCache.data;
+}
+
 const readText = (file: string) => {
   const p = resolve(ROOT, file);
   return existsSync(p) ? readFileSync(p, "utf-8") : null;
@@ -103,6 +131,7 @@ function api(): Plugin {
                 state: stateRaw ? JSON.parse(stateRaw) : null,
                 process: await agentProcess(),
                 commits: await commits(env.TARGET_REPO_PATH),
+                stats: runStats(env.LOG_FILE || "run.log", stateRaw ? JSON.parse(stateRaw).startedAt : undefined),
                 sonarNow: sonarCache.data,
                 config: {
                   githubRepo: env.GITHUB_REPO,

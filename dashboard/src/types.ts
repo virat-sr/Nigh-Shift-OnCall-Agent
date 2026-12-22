@@ -42,6 +42,7 @@ export interface Overview {
   state: RunState | null;
   process: { running: boolean; pid: number | null };
   commits: Commit[];
+  stats: RunStats | null;
   sonarNow: Metrics | null;
   config: {
     githubRepo: string;
@@ -98,4 +99,10 @@ export function commitForIssue(issue: Issue, commits: Commit[]): Commit | undefi
   if (!issue.rule) return undefined;
   return commits.find(c => c.subject.startsWith(`fix(${issue.rule})`) && c.subject.includes(issue.message.slice(0, 40)))
     ?? commits.find(c => c.subject.startsWith(`fix(${issue.rule})`));
+}
+
+/** Computed server-side from the whole run.log since the run started. */
+export interface RunStats {
+  sessions: { start: number; end: number }[];
+  progress: { t: number; fixed: number; skipped: number }[];
 }

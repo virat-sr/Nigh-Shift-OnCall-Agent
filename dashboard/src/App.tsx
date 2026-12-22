@@ -62,21 +62,17 @@ export default function App() {
   const cycleNo = lastCycle ? /Cycle (\d+)/.exec(lastCycle.msg)![1] : null;
   const stoppedLine = [...log].reverse().find(e => /Received SIG|Fatal/.test(e.msg));
 
-  // Active runtime: sum of agent sessions in run.log (start = the "Agent Starting" banner,
-  // end = last log line before the next start, or now if this session is still running)
-  const timed = log.filter(e => e.ts);
-  let runtimeMs = 0, sessions = 0, sessStart: number | null = null, lastTs: number | null = null;
-  for (const e of timed) {
-    const t = new Date(e.ts!).getTime();
-    if (/Agent Starting/.test(e.msg)) {
-      if (sessStart !== null && lastTs !== null) runtimeMs += lastTs - sessStart;
-      sessStart = t; sessions++;
-    }
-    lastTs = t;
-  }
-  if (sessStart !== null && lastTs !== null) runtimeMs += (ov.process.running ? now : lastTs) - sessStart;
+  // Runtime over the whole run (server reads all of run.log): active = sum of agent sessions,
+  // the current one counting up to now while the agent runs; wall = time since the run started.
+  const sess = ov.stats?.sessions ?? [];
+  const runtimeMs = sess.reduce((sum, s, i) =>
+    sum + ((i === sess.length - 1 && ov.process.running ? now : s.end) - s.start), 0);
+  const sessions = sess.length;
+  const fmtHM = (ms: number) => { const m = Math.floor(ms / 60000); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`; };
   const runtimeMin = Math.floor(runtimeMs / 60000);
-  const runtimeLabel = runtimeMin >= 60 ? `${Math.floor(runtimeMin / 60)}h ${runtimeMin % 60}m` : `${runtimeMin}m`;
+  const runtimeLabel = fmtHM(runtimeMs);
+  const wallMs = ov.state ? now - new Date(ov.state.startedAt).getTime() : 0;
+  const stoppedMs = Math.max(0, wallMs - runtimeMs);
 
   // Current attempt: the last "Fixing:" line with no outcome logged after it
   const lastFixing = [...log].reverse().find(e => /^Fixing: /.test(e.msg));
@@ -154,7 +150,7 @@ export default function App() {
               <Kpi label="Skipped" value={n.skipped} tone="warn" icon="⤼" hint="Attempted but not fixable safely" onClick={() => goIssues({ status: "skipped" })} />
               <Kpi label="Pending" value={n.pending} icon="○" hint="Still in the backlog" onClick={() => goIssues({ status: "pending" })} />
               <Kpi label="Success rate" value={successRate === null ? "—" : `${successRate}%`} icon="◎" hint={`${n.fixed} of ${attempted} attempted`} />
-              <Kpi label="Runtime" value={runtimeLabel} icon="⏱" hint={`${runtimeMin} min active · ${sessions} session${sessions === 1 ? "" : "s"}`} />
+              <Kpi label="Runtime" value={runtimeLabel} icon="⏱" hint={`active over ${sessions} session${sessions === 1 ? "" : "s"} · run started ${fmtHM(wallMs)} ago`} />
               <Kpi label="CI failures" value={`${n.ciFixed}/${n.ci}`} icon="⚙" hint="Fixed / detected this run" />
               <div className="kpi">
                 <div className="kpi-label"><span aria-hidden>⇪</span> Unpushed</div>
@@ -174,7 +170,7 @@ export default function App() {
                 <div className="legend">
                   <span><i className="swatch sw-fixed" /> Fixed</span><span><i className="swatch sw-skipped" /> Skipped</span>
                 </div>
-                <ProgressChart log={log} mode={mode} />
+                <ProgressChart progress={ov.stats?.progress ?? []} startedAt={ov.state?.startedAt} mode={mode} />
               </section>
               <section className="card">
                 <div className="card-head"><h2>Top open rules</h2><span className="muted">click to see issues</span></div>
@@ -195,7 +191,7 @@ export default function App() {
                 <div className="card-head"><h2>Run details</h2></div>
                 <dl className="facts">
                   <dt>Status</dt><dd>{ov.process.running ? `Running (PID ${ov.process.pid})` : stoppedLine ? `Stopped ${relTime(stoppedLine.ts, now)}` : "Not running"}</dd>
-                  <dt>Active runtime</dt><dd>{runtimeMin} min <span className="muted">({sessions} session{sessions === 1 ? "" : "s"}, excludes time stopped)</span></dd>
+                  <dt>Active runtime</dt><dd>{runtimeLabel} ({runtimeMin} min) <span className="muted">over {sessions} session{sessions === 1 ? "" : "s"}; the run started {fmtHM(wallMs)} ago, and the agent was stopped for {fmtHM(stoppedMs)} of that (restarts and upgrades)</span></dd>
                   <dt>Started</dt><dd>{fmtTime(s?.startedAt)} <span className="muted">({relTime(s?.startedAt, now)})</span></dd>
                   <dt>Last checkpoint</dt><dd>{fmtTime(s?.lastCheckpoint)} <span className="muted">({relTime(s?.lastCheckpoint, now)})</span></dd>
                   <dt>Last CI check</dt><dd>{fmtTime(s?.ciCheckedAt)}</dd>

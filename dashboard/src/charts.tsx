@@ -2,7 +2,7 @@ import {
   Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, Area, AreaChart, Cell,
 } from "recharts";
 import { PALETTE, type Mode } from "./theme";
-import { SEVERITIES, type Issue, type LogEntry, type Metrics, fmtTime } from "./types";
+import { SEVERITIES, type Issue, type Metrics, fmtTime } from "./types";
 
 type P = (typeof PALETTE)[Mode];
 
@@ -57,16 +57,13 @@ export function SeverityChart({ issues, mode, onPick }: { issues: Issue[]; mode:
 }
 
 /** Cumulative fixes & skips over the run, derived from the activity log. */
-export function ProgressChart({ log, mode }: { log: LogEntry[]; mode: Mode }) {
+/** Running totals over the whole run, from the run's start to now (computed server-side from all of run.log). */
+export function ProgressChart({ progress, startedAt, mode }: { progress: { t: number; fixed: number; skipped: number }[]; startedAt?: string; mode: Mode }) {
   const p = PALETTE[mode];
-  let fixed = 0, skipped = 0;
-  const events = log.filter(e => e.ts && (/^(Fixed|CI fix applied):/.test(e.msg) || /^(Skipped|CI fix skipped):/.test(e.msg)));
-  const data = events.map(e => {
-    if (/^(Fixed|CI fix applied)/.test(e.msg)) fixed++; else skipped++;
-    return { t: new Date(e.ts!).getTime(), fixed, skipped };
-  });
-  if (data.length === 0) return <Empty text="No fixes or skips logged yet. The chart fills in as the agent works." />;
-  if (data.length === 1) data.unshift({ t: data[0].t - 60_000, fixed: 0, skipped: 0 });
+  if (progress.length === 0) return <Empty text="No fixes or skips logged yet. The chart fills in as the agent works." />;
+  const start = startedAt ? Date.parse(startedAt) : progress[0].t - 60_000;
+  const last = progress[progress.length - 1];
+  const data = [{ t: start, fixed: 0, skipped: 0 }, ...progress, { t: Math.max(Date.now(), last.t), fixed: last.fixed, skipped: last.skipped }];
 
   return (
     <ResponsiveContainer width="100%" height={220}>
