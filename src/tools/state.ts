@@ -19,6 +19,8 @@ export interface Issue {
   fixedAt?: string;
   skipReason?: string;
   prNumber?: number;
+  headAtStart?: string; // target repo HEAD when work began; a newer commit after a crash means it finished
+  step?: string;        // last saved step, e.g. "2/3 Tirion fixing"
 }
 
 export interface RunState {

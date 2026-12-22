@@ -43,6 +43,7 @@ function shutdown(signal: string) {
 }
 process.on("SIGINT", () => shutdown("SIGINT"));
 process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGHUP", () => shutdown("SIGHUP")); // terminal window closed
 
 // --- Main loop ---
 
@@ -153,12 +154,31 @@ async function discardUncommitted(): Promise<void> {
   }
 }
 
+/** Record and checkpoint the step an issue has reached, so a crash resumes from here. */
+function saveStep(state: RunState, issue: { id: string; step?: string }, step: string): void {
+  issue.step = step;
+  checkpoint(state);
+  log("INFO", `Step ${step}: ${issue.id} (saved)`);
+}
+
+/** Stop Tirion processes a crashed earlier run left behind in the target repo. */
+async function killOrphanedTirion(): Promise<void> {
+  try {
+    const { execFileSync } = await import("node:child_process");
+    const out = execFileSync("pgrep", ["-f", `tirion.*--cd ${config.targetRepoPath}`], { encoding: "utf-8" }).trim();
+    const pids = out.split("\n").map(Number).filter(p => p && p !== process.pid);
+    for (const pid of pids) { try { process.kill(pid, "SIGTERM"); } catch { /* already gone */ } }
+    if (pids.length) log("INFO", `Stopped ${pids.length} Tirion process(es) left over from the crashed run`);
+  } catch { /* pgrep exits 1 when nothing matches */ }
+}
+
 async function fixNextSonarIssue(state: RunState): Promise<boolean> {
   const issue = getNextPending(state);
   if (!issue) return false;
 
   issue.status = "in_progress";
-  checkpoint(state); // a crash or kill from here on resumes this same issue
+  issue.headAtStart = await gitInRepo(["rev-parse", "HEAD"]);
+  saveStep(state, issue, "1/3 claimed");  // a crash or kill from here on resumes this same issue
   log("INFO", `Fixing: [${issue.severity}] ${issue.rule ?? "unknown"} in ${issue.file ?? "unknown"}:${issue.line ?? "?"} — ${issue.message.slice(0, 80)}`);
 
   try {
@@ -167,7 +187,8 @@ async function fixNextSonarIssue(state: RunState): Promise<boolean> {
       : `Fix this issue: ${issue.message}`;
 
     resetTirionAttempts();
-    const headBefore = await gitInRepo(["rev-parse", "HEAD"]);
+    const headBefore = issue.headAtStart!;
+    saveStep(state, issue, "2/3 Tirion fixing");
     const result = await runAgentWithFallback(
       fixerAgent,
       `Fix this code quality issue:\n${prompt}\n\nUse fix_with_tirion to implement the fix. If the change is a genuine improvement, commit with message "fix(${issue.rule ?? "quality"}): ${issue.message.slice(0, 60)}". If Tirion can't fix it, or the issue is a false positive, or the only "fix" would game the rule, do not commit and explain why it was skipped.`,
@@ -179,6 +200,7 @@ async function fixNextSonarIssue(state: RunState): Promise<boolean> {
     if (headAfter === headBefore && !running) {
       log("INFO", `Interrupted while fixing ${issue.id}; it stays in progress and resumes on the next start`);
     } else if (headAfter !== headBefore) {
+      saveStep(state, issue, "3/3 committed");
       markFixed(state, issue.id);
       log("FIX", `Fixed: ${issue.id} (${headAfter.slice(0, 7)})`);
     } else {
@@ -265,10 +287,22 @@ async function main() {
 
   // Load or init state (pull-the-plug safe)
   state = loadState();
+  await killOrphanedTirion();
   const interrupted = state.issues.find(i => i.status === "in_progress");
   if (interrupted) {
-    await discardUncommitted(); // half-made edits from the killed attempt; the issue is redone cleanly
-    log("INFO", `Resuming interrupted issue: ${interrupted.id} [${interrupted.rule ?? "?"}] ${interrupted.file ?? ""}`);
+    log("INFO", `Found interrupted issue ${interrupted.id} [${interrupted.rule ?? "?"}] at step ${interrupted.step ?? "?"}`);
+    const head = await gitInRepo(["rev-parse", "HEAD"]).catch(() => "");
+    const subject = head ? await gitInRepo(["log", "-1", "--format=%s"]).catch(() => "") : "";
+    if (interrupted.headAtStart && head && head !== interrupted.headAtStart && interrupted.rule && subject.includes(interrupted.rule)) {
+      // The fix was committed before the crash: count it, don't redo it.
+      interrupted.step = "3/3 committed";
+      markFixed(state, interrupted.id);
+      checkpoint(state);
+      log("FIX", `Fixed: ${interrupted.id} (${head.slice(0, 7)}) — commit was made before the crash, not redoing it`);
+    } else {
+      await discardUncommitted(); // half-made edits from the killed attempt; the issue is redone cleanly
+      log("INFO", `Resuming interrupted issue: ${interrupted.id} — finished work is kept, this issue restarts from step 1/3`);
+    }
   }
 
   // Capture baseline metrics on first run
