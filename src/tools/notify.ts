@@ -5,12 +5,13 @@ import { log } from "./logger.js";
 
 /**
  * Morning-report delivery. Each channel is on only when its settings are in .env:
- *   Slack: SLACK_WEBHOOK_URL (an incoming webhook)
+ *   Slack: SLACK_BOT_TOKEN (xoxb-…, needs chat:write) + SLACK_CHANNEL (#name or ID; invite the bot there),
+ *          or SLACK_WEBHOOK_URL (an incoming webhook)
  *   Email: SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM, MAIL_TO (comma-separated)
  */
 export function channels(): string[] {
   const c: string[] = [];
-  if (env.SLACK_WEBHOOK_URL) c.push("slack");
+  if ((env.SLACK_BOT_TOKEN && env.SLACK_CHANNEL) || env.SLACK_WEBHOOK_URL) c.push("slack");
   if (env.SMTP_HOST && env.MAIL_TO) c.push("email");
   return c;
 }
@@ -40,6 +41,21 @@ async function sendSlack(title: string, report: string, prUrl?: string): Promise
   if (prUrl || truncated) {
     blocks.push({ type: "context", elements: [{ type: "mrkdwn",
       text: [prUrl && `Review the fixes: <${prUrl}|draft PR>`, truncated && "Full report on the PR and in runs/"].filter(Boolean).join(" · ") }] });
+  }
+  if (env.SLACK_BOT_TOKEN && env.SLACK_CHANNEL) {
+    // Bot token: chat.postMessage into SLACK_CHANNEL (the bot must be a member of it)
+    const res = await fetch("https://slack.com/api/chat.postMessage", {
+      method: "POST",
+      headers: { "content-type": "application/json; charset=utf-8", authorization: `Bearer ${env.SLACK_BOT_TOKEN}` },
+      body: JSON.stringify({ channel: env.SLACK_CHANNEL, text: title, blocks, unfurl_links: false }),
+    });
+    const data = await res.json() as { ok: boolean; error?: string };
+    if (!data.ok) {
+      const hint = data.error === "not_in_channel" ? ` (run /invite @night_watcher in ${env.SLACK_CHANNEL})`
+        : data.error === "channel_not_found" ? " (check SLACK_CHANNEL; private channels need the bot invited)" : "";
+      throw new Error(`Slack: ${data.error}${hint}`);
+    }
+    return;
   }
   const res = await fetch(env.SLACK_WEBHOOK_URL!, {
     method: "POST", headers: { "content-type": "application/json" },

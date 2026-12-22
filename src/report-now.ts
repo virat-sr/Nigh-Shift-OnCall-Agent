@@ -13,7 +13,7 @@ import type { RunState } from "./tools/state.js";
 
 const state = JSON.parse(readFileSync(config.stateFile, "utf-8")) as RunState;
 if (process.argv.includes("--test-notify")) {
-  if (!channels().length) { console.log("No SLACK_WEBHOOK_URL or SMTP_HOST/MAIL_TO in .env"); process.exit(1); }
+  if (!channels().length) { console.log("No Slack (SLACK_BOT_TOKEN + SLACK_CHANNEL, or SLACK_WEBHOOK_URL) or email (SMTP_HOST + MAIL_TO) settings in .env"); process.exit(1); }
   const sent = await notifyReport(readFileSync("morning-report.md", "utf-8"), state.prUrl);
   console.log(sent.length ? `Sent via ${sent.join(" and ")}` : "Sending failed: see run.log");
 } else if (process.argv.includes("--publish")) {
