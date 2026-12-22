@@ -40,7 +40,7 @@ process.on("SIGTERM", () => shutdown("SIGTERM"));
 
 async function scanSonarBacklog(state: RunState): Promise<number> {
   log("INFO", "Scanning SonarQube for issues...");
-  const issues = await getSonarIssues(1, 100);
+  const issues = await getSonarIssues(1, 500);
   const added = addIssues(state, issues);
   if (added > 0) {
     log("INFO", `Added ${added} new SonarQube issues to queue (total: ${state.issues.length})`);

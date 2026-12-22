@@ -34,7 +34,14 @@ export async function getSonarIssues(page = 1, pageSize = 100): Promise<Issue[]>
     }>;
   };
 
-  return data.issues.map(i => ({
+  const issues = data.issues.filter(i => {
+    const file = i.component.replace(`${config.sonarProject}:`, "");
+    return !config.excludePaths.test(file);
+  });
+  const excluded = data.issues.length - issues.length;
+  if (excluded > 0) log("INFO", `SonarQube: excluded ${excluded} issues in protected paths`);
+
+  return issues.map(i => ({
     id: `sonar-${i.key}`,
     source: "sonarqube" as const,
     rule: i.rule,
