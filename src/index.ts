@@ -125,6 +125,13 @@ async function handleCIFailures(state: RunState): Promise<number> {
   }
 }
 
+let quotaBackoffUntil = 0;
+
+/** Rate-limit / no-credit / quota failures from any provider. */
+function isQuotaError(err: unknown): boolean {
+  return /\b(402|429)\b|quota|rate.?limit|RESOURCE_EXHAUSTED|Payment Required|subscription/i.test(String((err as Error)?.message ?? err));
+}
+
 /** Throw away edits a skipped fix left behind, so the next issue starts from a clean tree. */
 async function discardUncommitted(): Promise<void> {
   try {
@@ -167,8 +174,15 @@ async function fixNextSonarIssue(state: RunState): Promise<boolean> {
       log("SKIP", `Skipped: ${issue.id} — ${output.slice(0, 100)}`);
     }
   } catch (err) {
-    markSkipped(state, issue.id, String(err));
-    log("ERROR", `Fix error for ${issue.id}: ${err}`);
+    if (isQuotaError(err)) {
+      // Every model is rate-limited or out of credits: not the issue's fault, so keep it queued.
+      issue.status = "pending";
+      quotaBackoffUntil = Date.now() + config.quotaBackoffMs;
+      log("WARN", `All models are out of quota; ${issue.id} goes back in the queue. Pausing ${Math.round(config.quotaBackoffMs / 60000)} min.`);
+    } else {
+      markSkipped(state, issue.id, String(err));
+      log("ERROR", `Fix error for ${issue.id}: ${err}`);
+    }
   } finally {
     await discardUncommitted();
   }
@@ -289,7 +303,7 @@ async function main() {
     // Sleep until next cycle
     if (running) {
       const elapsed = Date.now() - cycleStart;
-      const sleepMs = Math.max(0, config.cycleIntervalMs - elapsed);
+      const sleepMs = Math.max(0, config.cycleIntervalMs - elapsed, quotaBackoffUntil - Date.now());
       log("INFO", `Sleeping ${Math.round(sleepMs / 1000)}s until next cycle...\n`);
       await new Promise<void>(resolve => {
         const timer = setTimeout(resolve, sleepMs);

@@ -50,6 +50,7 @@ export const config = {
   cycleIntervalMs: Number(env.CYCLE_INTERVAL_MS ?? 180_000), // 3 min between cycles
   tirionTimeoutMs: Number(env.TIRION_TIMEOUT_MS ?? 300_000), // 5 min per fix
   maxFixesPerPr: Number(env.MAX_FIXES_PER_PR ?? 5),
+  quotaBackoffMs: Number(env.QUOTA_BACKOFF_MS ?? 3_600_000), // pause when every model is out of quota
   // Files the agent must never edit. Applied DB migrations are immutable:
   // "fixing" style issues in them breaks fresh installs and migration checksums.
   excludePaths: new RegExp(env.EXCLUDE_PATHS ?? String.raw`(^|/)migrations?/|\.sql$`),
