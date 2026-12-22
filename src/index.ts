@@ -140,7 +140,7 @@ async function discardUncommitted(): Promise<void> {
     if (await gitInRepo(["status", "--porcelain"])) {
       await gitInRepo(["reset", "--hard", "HEAD"]);
       await gitInRepo(["clean", "-fd"]);
-      log("INFO", "Discarded uncommitted changes left by the skipped fix");
+      log("INFO", "Discarded uncommitted changes left by an unfinished fix");
     }
   } catch (err) {
     log("WARN", `Could not clean target repo: ${err}`);
@@ -152,6 +152,7 @@ async function fixNextSonarIssue(state: RunState): Promise<boolean> {
   if (!issue) return false;
 
   issue.status = "in_progress";
+  checkpoint(state); // a crash or kill from here on resumes this same issue
   log("INFO", `Fixing: [${issue.severity}] ${issue.rule ?? "unknown"} in ${issue.file ?? "unknown"}:${issue.line ?? "?"} — ${issue.message.slice(0, 80)}`);
 
   try {
@@ -169,7 +170,9 @@ async function fixNextSonarIssue(state: RunState): Promise<boolean> {
 
     // Ground truth is the repo, not the agent's wording: a new commit means fixed.
     const headAfter = await gitInRepo(["rev-parse", "HEAD"]);
-    if (headAfter !== headBefore) {
+    if (headAfter === headBefore && !running) {
+      log("INFO", `Interrupted while fixing ${issue.id}; it stays in progress and resumes on the next start`);
+    } else if (headAfter !== headBefore) {
       markFixed(state, issue.id);
       log("FIX", `Fixed: ${issue.id} (${headAfter.slice(0, 7)})`);
     } else {
@@ -177,7 +180,10 @@ async function fixNextSonarIssue(state: RunState): Promise<boolean> {
       log("SKIP", `Skipped: ${issue.id} — ${output.slice(0, 100)}`);
     }
   } catch (err) {
-    if (isQuotaError(err)) {
+    if (!running) {
+      // Stopped mid-fix (Ctrl+C also kills Tirion): not the issue's fault, resume it next start.
+      log("INFO", `Interrupted while fixing ${issue.id}; it stays in progress and resumes on the next start`);
+    } else if (isQuotaError(err)) {
       // Every model is rate-limited or out of credits: not the issue's fault, so keep it queued.
       issue.status = "pending";
       const pause = config.quotaBackoffMs + Math.floor(Math.random() * config.quotaBackoffJitterMs);
@@ -253,6 +259,11 @@ async function main() {
 
   // Load or init state (pull-the-plug safe)
   state = loadState();
+  const interrupted = state.issues.find(i => i.status === "in_progress");
+  if (interrupted) {
+    await discardUncommitted(); // half-made edits from the killed attempt; the issue is redone cleanly
+    log("INFO", `Resuming interrupted issue: ${interrupted.id} [${interrupted.rule ?? "?"}] ${interrupted.file ?? ""}`);
+  }
 
   // Capture baseline metrics on first run
   if (!state.metrics.before) {

@@ -41,7 +41,7 @@ export function loadState(): RunState {
   try {
     const raw = readFileSync(config.stateFile, "utf-8");
     const state = JSON.parse(raw) as RunState;
-    log("INFO", `Resumed state: ${state.issues.filter(i => i.status === "fixed").length} fixed, ${state.issues.filter(i => i.status === "pending").length} pending`);
+    log("INFO", `Resumed state: ${state.issues.filter(i => i.status === "fixed").length} fixed, ${state.issues.filter(i => i.status === "pending").length} pending, ${state.issues.filter(i => i.status === "in_progress").length} interrupted (last checkpoint ${state.lastCheckpoint})`);
     return state;
   } catch {
     // No state file = fresh run
@@ -82,7 +82,8 @@ export function getNextPending(state: RunState): Issue | undefined {
   const diverse = config.issueOrder !== "severity";
   const order = new Map(state.issues.map((i, idx) => [i.id, idx]));
   return [...open].sort((a, b) =>
-    (diverse ? Number(attempted.has(a.rule)) - Number(attempted.has(b.rule)) : 0)
+    Number(b.status === "in_progress") - Number(a.status === "in_progress") // interrupted work first
+    || (diverse ? Number(attempted.has(a.rule)) - Number(attempted.has(b.rule)) : 0)
     || (SEVERITY_RANK[a.severity] ?? 9) - (SEVERITY_RANK[b.severity] ?? 9)
     || order.get(a.id)! - order.get(b.id)!
   )[0];
