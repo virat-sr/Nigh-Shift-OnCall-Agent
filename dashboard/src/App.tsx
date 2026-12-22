@@ -62,6 +62,22 @@ export default function App() {
   const cycleNo = lastCycle ? /Cycle (\d+)/.exec(lastCycle.msg)![1] : null;
   const stoppedLine = [...log].reverse().find(e => /Received SIG|Fatal/.test(e.msg));
 
+  // Active runtime: sum of agent sessions in run.log (start = the "Agent Starting" banner,
+  // end = last log line before the next start, or now if this session is still running)
+  const timed = log.filter(e => e.ts);
+  let runtimeMs = 0, sessions = 0, sessStart: number | null = null, lastTs: number | null = null;
+  for (const e of timed) {
+    const t = new Date(e.ts!).getTime();
+    if (/Agent Starting/.test(e.msg)) {
+      if (sessStart !== null && lastTs !== null) runtimeMs += lastTs - sessStart;
+      sessStart = t; sessions++;
+    }
+    lastTs = t;
+  }
+  if (sessStart !== null && lastTs !== null) runtimeMs += (ov.process.running ? now : lastTs) - sessStart;
+  const runtimeMin = Math.floor(runtimeMs / 60000);
+  const runtimeLabel = runtimeMin >= 60 ? `${Math.floor(runtimeMin / 60)}h ${runtimeMin % 60}m` : `${runtimeMin}m`;
+
   // Current attempt: the last "Fixing:" line with no outcome logged after it
   const lastFixing = [...log].reverse().find(e => /^Fixing: /.test(e.msg));
   const outcomeAfter = lastFixing && log.some(e => e.i > lastFixing.i && /^(Fixed|Skipped|Fix error)/.test(e.msg));
@@ -131,13 +147,14 @@ export default function App() {
               </section>
             )}
             {!current && ov.process.running && nextAt && nextAt > now && (
-              <div className="banner">Waiting for the next cycle in {fmtDur(Math.round((nextAt - now) / 1000))}. Each cycle checks CI, then works on one issue (highest severity first).</div>
+              <div className="banner">Waiting for the next cycle in {fmtDur(Math.round((nextAt - now) / 1000))}. Each cycle checks CI, then works on one issue (a rule not tried yet first, then highest severity).</div>
             )}
             <section className="kpis">
               <Kpi label="Fixed" value={n.fixed} tone="good" icon="✓" hint="Issues Tirion fixed and committed" onClick={() => goIssues({ status: "fixed" })} />
               <Kpi label="Skipped" value={n.skipped} tone="warn" icon="⤼" hint="Attempted but not fixable safely" onClick={() => goIssues({ status: "skipped" })} />
               <Kpi label="Pending" value={n.pending} icon="○" hint="Still in the backlog" onClick={() => goIssues({ status: "pending" })} />
               <Kpi label="Success rate" value={successRate === null ? "—" : `${successRate}%`} icon="◎" hint={`${n.fixed} of ${attempted} attempted`} />
+              <Kpi label="Runtime" value={runtimeLabel} icon="⏱" hint={`${runtimeMin} min active · ${sessions} session${sessions === 1 ? "" : "s"}`} />
               <Kpi label="CI failures" value={`${n.ciFixed}/${n.ci}`} icon="⚙" hint="Fixed / detected this run" />
               <div className="kpi">
                 <div className="kpi-label"><span aria-hidden>⇪</span> Unpushed</div>
@@ -178,6 +195,7 @@ export default function App() {
                 <div className="card-head"><h2>Run details</h2></div>
                 <dl className="facts">
                   <dt>Status</dt><dd>{ov.process.running ? `Running (PID ${ov.process.pid})` : stoppedLine ? `Stopped ${relTime(stoppedLine.ts, now)}` : "Not running"}</dd>
+                  <dt>Active runtime</dt><dd>{runtimeMin} min <span className="muted">({sessions} session{sessions === 1 ? "" : "s"}, excludes time stopped)</span></dd>
                   <dt>Started</dt><dd>{fmtTime(s?.startedAt)} <span className="muted">({relTime(s?.startedAt, now)})</span></dd>
                   <dt>Last checkpoint</dt><dd>{fmtTime(s?.lastCheckpoint)} <span className="muted">({relTime(s?.lastCheckpoint, now)})</span></dd>
                   <dt>Last CI check</dt><dd>{fmtTime(s?.ciCheckedAt)}</dd>
