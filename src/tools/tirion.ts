@@ -1,4 +1,13 @@
-import { execFile } from "node:child_process";
+import { execFile, type ChildProcess } from "node:child_process";
+
+/** Tirion processes currently running, so a shutdown can stop them instead of orphaning them. */
+const activeChildren = new Set<ChildProcess>();
+let stoppingForShutdown = false;
+export function killActiveTirion(): number {
+  stoppingForShutdown = true;
+  for (const c of activeChildren) c.kill("SIGTERM");
+  return activeChildren.size;
+}
 import { config } from "../config.js";
 import { log } from "./logger.js";
 
@@ -41,6 +50,11 @@ function invokeTirionOnce(prompt: string, envOverride: Record<string, string>): 
       if (error) {
         const code = (error as NodeJS.ErrnoException & { code?: number | string }).code;
         // Timeout or crash
+        if (stoppingForShutdown) {
+          log("INFO", "Tirion: stopped because the agent is shutting down");
+          resolve({ success: false, output: "Stopped for shutdown", exitCode: 1 });
+          return;
+        }
         if (code === "ETIMEDOUT" || error.killed) {
           log("WARN", `Tirion: timed out after ${config.tirionTimeoutMs}ms`);
           resolve({ success: false, output: "Timed out", exitCode: 1 });
@@ -63,6 +77,9 @@ function invokeTirionOnce(prompt: string, envOverride: Record<string, string>): 
         resolve({ success: true, output: stdout, exitCode: 0 });
       }
     });
+
+    activeChildren.add(child);
+    child.on("exit", () => activeChildren.delete(child));
 
     // Log stderr in real-time for debugging
     child.stderr?.on("data", (chunk: Buffer) => {

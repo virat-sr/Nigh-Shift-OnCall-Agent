@@ -265,6 +265,8 @@ npm run dashboard    # in another terminal: http://127.0.0.1:5174
 
 **Overnight on a Mac:** use `npm run night` and keep the Mac plugged in with the lid open (or an external display attached). A sleeping Mac pauses the agent; closing the lid on battery forces sleep even with `caffeinate`.
 
+**Stop and resume (demo):** start the agent, wait for a `Fixing:` line, press Ctrl+C. Within about 3 seconds it saves its place, stops Tirion and exits; the log says `Received SIGINT, checkpointing and exiting...`. Start it again: the log shows `Resumed state: N fixed, M pending, 1 interrupted` and `Resuming interrupted issue: <id>`, then `Fixing:` for that same issue. Fixed issues stay fixed, the backlog isn't scanned again, and half-made edits from the killed attempt are discarded so the issue is redone cleanly. The same works after `kill -9` or a power cut, because the issue is saved as in progress the moment work on it starts.
+
 **Pull-the-plug test:** start it, let it handle an issue or two, `kill -9` it, then run `npm start` again. It resumes from the next pending issue. `src/self-test.ts` checks the same logic offline.
 
 Review the night's work in the dashboard's **Commits** tab, or with `git log origin/main..HEAD` in the target repo, and push the commits you want to keep.

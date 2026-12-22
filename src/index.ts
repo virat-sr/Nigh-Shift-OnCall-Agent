@@ -10,6 +10,7 @@
 import { runAgentWithFallback } from "./tools/run-agent.js";
 import { gitInRepo } from "./tools/github.js";
 import { resetTirionAttempts } from "./tools/omega-tools.js";
+import { killActiveTirion } from "./tools/tirion.js";
 import { config } from "./config.js";
 import { log } from "./tools/logger.js";
 
@@ -31,9 +32,14 @@ let running = true;
 let state: RunState;
 
 function shutdown(signal: string) {
+  if (!running) return; // second signal while already shutting down
   log("INFO", `Received ${signal}, checkpointing and exiting...`);
   running = false;
-  if (state) checkpoint(state);
+  if (state) checkpoint(state); // an issue being fixed is saved as in_progress and resumes next start
+  const killed = killActiveTirion();
+  if (killed) log("INFO", `Stopped ${killed} running Tirion process(es)`);
+  // Give the interrupted fix a moment to unwind and discard its half-made edits, then exit.
+  setTimeout(() => process.exit(0), 3000).unref();
 }
 process.on("SIGINT", () => shutdown("SIGINT"));
 process.on("SIGTERM", () => shutdown("SIGTERM"));
