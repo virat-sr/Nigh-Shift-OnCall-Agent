@@ -17,6 +17,10 @@ try {
   // No .env file — use env vars directly
 }
 
+function list(v: string | undefined): string[] {
+  return (v ?? "").split(",").map(x => x.trim()).filter(Boolean);
+}
+
 export const config = {
   // SonarQube Cloud
   sonarToken: env.SONAR_TOKEN ?? "",
@@ -34,8 +38,13 @@ export const config = {
 
   // Omega model
   omegaModel: env.OMEGA_MODEL ?? "openrouter:anthropic/claude-sonnet-5.6",
-  // Used when the primary model's provider call fails (rate limit, no credits, outage)
-  omegaFallbackModel: env.OMEGA_FALLBACK_MODEL ?? "",
+  // Tried in order when the primary model's provider call fails (rate limit, no credits, outage)
+  omegaFallbackModels: list(env.OMEGA_FALLBACK_MODELS ?? env.OMEGA_FALLBACK_MODEL),
+  // Tirion fallbacks as "profile/model" entries, e.g. "mistral/mistral-medium-latest"
+  tirionFallbacks: list(env.TIRION_FALLBACKS ?? (env.TIRION_FALLBACK_PROVIDER_PROFILE && env.TIRION_FALLBACK_BASE_MODEL
+    ? `${env.TIRION_FALLBACK_PROVIDER_PROFILE}/${env.TIRION_FALLBACK_BASE_MODEL}` : undefined))
+    .map(entry => ({ profile: entry.slice(0, entry.indexOf("/")), model: entry.slice(entry.indexOf("/") + 1) }))
+    .filter(f => f.profile && f.model),
 
   // Run config
   cycleIntervalMs: Number(env.CYCLE_INTERVAL_MS ?? 180_000), // 3 min between cycles

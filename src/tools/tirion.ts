@@ -11,14 +11,15 @@ export interface TirionResult {
 /** Provider failures worth retrying on another model (not code or task failures). */
 const PROVIDER_FAILURE = /provider request failed|rate.?limit|\b(402|429|5\d\d)\b|Payment Required|no provider is configured/i;
 
-/** Invoke Tirion headlessly to fix an issue; retry once on the fallback model if the provider fails. */
+/** Invoke Tirion headlessly to fix an issue; on a provider failure, try each TIRION_FALLBACKS entry in order. */
 export async function invokeTirion(prompt: string): Promise<TirionResult> {
-  const first = await invokeTirionOnce(prompt, {});
-  const fbProfile = process.env.TIRION_FALLBACK_PROVIDER_PROFILE;
-  const fbModel = process.env.TIRION_FALLBACK_BASE_MODEL;
-  if (first.success || !fbProfile || !fbModel || !PROVIDER_FAILURE.test(first.output)) return first;
-  log("WARN", `Tirion: provider failed, retrying on ${fbProfile}/${fbModel}`);
-  return invokeTirionOnce(prompt, { TIRION_BUILD_PROVIDER_PROFILE: fbProfile, TIRION_BUILD_BASE_MODEL: fbModel });
+  let result = await invokeTirionOnce(prompt, {});
+  for (const fb of config.tirionFallbacks) {
+    if (result.success || !PROVIDER_FAILURE.test(result.output)) return result;
+    log("WARN", `Tirion: provider failed, trying ${fb.profile}/${fb.model}`);
+    result = await invokeTirionOnce(prompt, { TIRION_BUILD_PROVIDER_PROFILE: fb.profile, TIRION_BUILD_BASE_MODEL: fb.model });
+  }
+  return result;
 }
 
 function invokeTirionOnce(prompt: string, envOverride: Record<string, string>): Promise<TirionResult> {
