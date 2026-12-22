@@ -85,7 +85,9 @@ export async function publishReport(state: RunState, why: string): Promise<void>
   writeFileSync(file, report);
   if (state.prUrl) {
     try {
-      await gh(["pr", "comment", state.prUrl, "--body-file", "morning-report.md"]);
+      // REST, not `gh pr comment`: the GraphQL path needs read:org, which repo-scoped tokens lack
+      const prNumber = state.prUrl.split("/").pop();
+      await gh(["api", "-X", "POST", `repos/${config.githubRepo}/issues/${prNumber}/comments`, "-F", "body=@morning-report.md", "--jq", ".html_url"]);
       log("INFO", `Morning report posted on ${state.prUrl} (copy in ${file})`);
     } catch (err) {
       log("WARN", `Could not post report on the PR: ${String(err).slice(0, 200)} (copy in ${file})`);
