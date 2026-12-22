@@ -247,6 +247,7 @@ All settings live in `.env`, which is gitignored. `.env.example` lists them all.
 | `NVIDIA_API_KEY`, `MISTRAL_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY` | Provider keys (Omega reads them directly) |
 | `CYCLE_INTERVAL_MS` | Time between cycles (default 3 min; 15 min suits free tiers) |
 | `TIRION_TIMEOUT_MS` | Time limit for one Tirion fix (default 5 min) |
+| `MAX_TIRION_ATTEMPTS` | Tirion calls allowed per issue before it's skipped (default 2), so one hard issue can't eat the night |
 | `ISSUE_ORDER` | `diverse` (default): prefer rules not attempted yet, then severity, so a night covers many kinds of issues. `severity`: strict severity order |
 | `EXCLUDE_PATHS` | Regex of paths that must never be edited (default SQL files and migration directories) |
 | `QUOTA_BACKOFF_MS` | Pause when every model is out of quota (default 1 hour) |

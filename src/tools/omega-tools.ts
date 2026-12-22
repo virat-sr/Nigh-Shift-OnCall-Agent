@@ -4,6 +4,7 @@
  *
  * All execute() fns return via json() to satisfy Omega's strict JsonValue typing.
  */
+import { config } from "../config.js";
 import { tool } from "@omega/core";
 import { getSonarIssues, getSonarMetrics, checkQualityGate } from "./sonarqube.js";
 import { invokeTirion } from "./tirion.js";
@@ -38,11 +39,19 @@ export const getProjectMetrics = tool({
 
 // --- Tirion tools ---
 
+/** Tirion calls made for the current issue; reset by the orchestrator before each issue. */
+let tirionAttempts = 0;
+export function resetTirionAttempts(): void { tirionAttempts = 0; }
+
 export const fixWithTirion = tool({
   name: "fix_with_tirion",
   description: "Hand a coding task to Tirion to fix. Provide a clear description of what to fix, including the file path and the issue. Tirion will edit the code and validate via SonarQube.",
   inputSchema: { task: "string" },
   execute: async ({ task }: { task: string }) => {
+    if (tirionAttempts >= config.maxTirionAttemptsPerIssue) {
+      return json({ success: false, budgetExhausted: true, output: `Tirion attempt budget (${config.maxTirionAttemptsPerIssue}) for this issue is used up. Do not call fix_with_tirion again; report this issue as skipped.` });
+    }
+    tirionAttempts++;
     const result = await invokeTirion(task);
     return json({ success: result.success, exitCode: result.exitCode, output: result.output.slice(0, 2000) });
   },

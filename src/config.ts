@@ -49,6 +49,7 @@ export const config = {
   // Run config
   cycleIntervalMs: Number(env.CYCLE_INTERVAL_MS ?? 180_000), // 3 min between cycles
   tirionTimeoutMs: Number(env.TIRION_TIMEOUT_MS ?? 300_000), // 5 min per fix
+  maxTirionAttemptsPerIssue: Number(env.MAX_TIRION_ATTEMPTS ?? 2), // stop one hard issue eating the night
   maxFixesPerPr: Number(env.MAX_FIXES_PER_PR ?? 5),
   // "diverse": prefer rules not attempted yet (good for demos); "severity": strict severity order
   issueOrder: env.ISSUE_ORDER ?? "diverse",

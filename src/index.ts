@@ -9,6 +9,7 @@
  */
 import { runAgentWithFallback } from "./tools/run-agent.js";
 import { gitInRepo } from "./tools/github.js";
+import { resetTirionAttempts } from "./tools/omega-tools.js";
 import { config } from "./config.js";
 import { log } from "./tools/logger.js";
 
@@ -97,6 +98,7 @@ async function handleCIFailures(state: RunState): Promise<number> {
       log("INFO", `Fixing CI failure: ${failure.diagnosis.slice(0, 100)}`);
 
       try {
+        resetTirionAttempts();
         const fixResult = await runAgentWithFallback(
           fixerAgent,
           `Fix this CI failure:\n${failure.diagnosis}\n\nUse fix_with_tirion to implement the fix, then commit if successful.`,
@@ -157,6 +159,7 @@ async function fixNextSonarIssue(state: RunState): Promise<boolean> {
       ? `Fix SonarQube issue ${issue.rule} in file ${issue.file} at line ${issue.line}: ${issue.message}`
       : `Fix this issue: ${issue.message}`;
 
+    resetTirionAttempts();
     const headBefore = await gitInRepo(["rev-parse", "HEAD"]);
     const result = await runAgentWithFallback(
       fixerAgent,
