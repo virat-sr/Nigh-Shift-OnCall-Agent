@@ -2,10 +2,15 @@ import { execFile } from "node:child_process";
 import { config } from "../config.js";
 import { log } from "./logger.js";
 
+// Child processes get a fixed PATH (no user-writable dirs) but keep the rest of the
+// environment: gh needs GH_TOKEN and git needs HOME for its config and credentials.
+const FIXED_PATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin";
+const childEnv = { ...process.env, PATH: FIXED_PATH };
+
 /** Run a gh CLI command and return stdout */
 function gh(args: string[]): Promise<string> {
   return new Promise((resolve, reject) => {
-    execFile("gh", args, { timeout: 30_000, env: { ...process.env } }, (err, stdout, stderr) => {
+    execFile("gh", args, { timeout: 30_000, env: childEnv }, (err, stdout, stderr) => {
       if (err) {
         log("ERROR", `gh ${args.join(" ")}: ${stderr || err.message}`);
         reject(new Error(stderr || err.message));
@@ -110,6 +115,7 @@ export function gitInRepo(args: string[]): Promise<string> {
   return new Promise((resolve, reject) => {
     execFile("git", ["-C", config.targetRepoPath, ...args], {
       timeout: 30_000,
+      env: childEnv,
     }, (err, stdout, stderr) => {
       if (err) {
         reject(new Error(stderr || err.message));

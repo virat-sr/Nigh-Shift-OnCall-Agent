@@ -9,7 +9,7 @@ echo "=== NightShift Setup ==="
 # 1. Check prerequisites
 echo "Checking prerequisites..."
 command -v node >/dev/null 2>&1 || { echo "ERROR: Node.js required (22.18+)"; exit 1; }
-command -v pnpm >/dev/null 2>&1 || { echo "Installing pnpm..."; npm install -g pnpm; }
+command -v pnpm >/dev/null 2>&1 || { echo "Installing pnpm..."; npm install -g --ignore-scripts pnpm; }
 command -v gh >/dev/null 2>&1 || { echo "ERROR: GitHub CLI (gh) required"; exit 1; }
 
 NODE_VERSION=$(node -v | cut -d'v' -f2 | cut -d'.' -f1)
@@ -27,7 +27,7 @@ fi
 
 echo "Building Omega..."
 cd "$OMEGA_DIR"
-pnpm install --frozen-lockfile
+pnpm install --frozen-lockfile --ignore-scripts
 pnpm build
 cd -
 
@@ -38,7 +38,7 @@ npm install "$OMEGA_CORE_PATH"
 
 # 4. Install our dependencies
 echo "Installing project dependencies..."
-npm install
+npm install --ignore-scripts
 
 # 5. Verify Omega import works
 echo "Verifying Omega integration..."

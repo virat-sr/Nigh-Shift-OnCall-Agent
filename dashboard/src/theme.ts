@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 
 export type Mode = "light" | "dark";
 
+// Internal preference type that can be "system" (auto-detected from OS)
+type PrefMode = "light" | "dark" | "system";
+
 /** Chart colors per mode (from the validated reference palette). SVG attributes
  *  can't reliably resolve CSS vars, so charts read these in JS. */
 export const PALETTE = {
@@ -19,7 +22,10 @@ export const PALETTE = {
 
 export function useMode(): [Mode, (m: Mode | "system") => void, Mode | "system"] {
   const mq = window.matchMedia("(prefers-color-scheme: dark)");
-  const [pref, setPref] = useState<Mode | "system">(() => (localStorage.getItem("ns-theme") as Mode | null) ?? "system");
+  const [pref, setPref] = useState<PrefMode>(() => {
+    const stored = localStorage.getItem("ns-theme");
+    return (stored === "light" || stored === "dark" || stored === "system") ? stored : "system";
+  });
   const [sys, setSys] = useState<Mode>(mq.matches ? "dark" : "light");
 
   useEffect(() => {
@@ -28,15 +34,19 @@ export function useMode(): [Mode, (m: Mode | "system") => void, Mode | "system"]
     return () => mq.removeEventListener("change", on);
   }, [mq]);
 
-  const mode = pref === "system" ? sys : pref;
+  const mode = pref === "system" ? sys : (pref as Mode);
   useEffect(() => {
     document.documentElement.dataset.theme = mode;
   }, [mode]);
 
   const set = (m: Mode | "system") => {
-    setPref(m);
-    if (m === "system") localStorage.removeItem("ns-theme");
-    else localStorage.setItem("ns-theme", m);
+    if (m === "system") {
+      setPref("system");
+      localStorage.removeItem("ns-theme");
+    } else {
+      setPref(m);
+      localStorage.setItem("ns-theme", m);
+    }
   };
   return [mode, set, pref];
 }

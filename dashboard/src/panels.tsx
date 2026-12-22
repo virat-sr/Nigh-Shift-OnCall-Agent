@@ -24,9 +24,14 @@ function Chevron({ open }: { open: boolean }) {
 
 export function DiffView({ sha }: { sha: string }) {
   const [diff, setDiff] = useState<string | null>(null);
+  const [diffError, setDiffError] = useState<string | null>(null);
   useEffect(() => {
-    fetch(`/api/diff?sha=${sha}`).then(r => r.json()).then(d => setDiff(d.diff ?? ""));
+    fetch(`/api/diff?sha=${sha}`)
+      .then(r => r.json())
+      .then(d => setDiff(d.diff ?? ""))
+      .catch((e) => setDiffError(e.message));
   }, [sha]);
+  if (diffError) return <div className="muted pad">Couldn't load diff: {diffError}</div>;
   if (diff === null) return <div className="muted pad">Loading diff…</div>;
   if (!diff) return <div className="muted pad">No diff available (commit may have been removed).</div>;
   return (
@@ -259,7 +264,13 @@ export function ActivityPanel({ log }: { log: LogEntry[] }) {
 
 export function ReportPanel() {
   const [md, setMd] = useState<string | null | undefined>(undefined);
-  useEffect(() => { fetch("/api/report").then(r => r.json()).then(d => setMd(d.markdown)); }, []);
+  const [mdError, setMdError] = useState<string | null>(null);
+  useEffect(() => {
+    fetch("/api/report")
+      .then(r => r.json())
+      .then(d => setMd(d.markdown))
+      .catch((e) => setMdError(e.message));
+  }, []);
   return (
     <section className="card">
       <div className="card-head">
@@ -267,6 +278,7 @@ export function ReportPanel() {
         <span className="muted"><span className="mono">morning-report.md</span> · written by the reporter agent when a run ends</span>
       </div>
       {md === undefined ? <div className="muted pad">Loading…</div>
+        : mdError ? <div className="muted pad">Error: {mdError}</div>
         : md === null ? <Empty text="No report yet. It's generated when the agent stops." />
         : <article className="md"><ReactMarkdown remarkPlugins={[remarkGfm]}>{md}</ReactMarkdown></article>}
     </section>

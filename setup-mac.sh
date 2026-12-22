@@ -8,7 +8,7 @@ echo "=== NightShift Mac Setup ==="
 # 1. Prerequisites
 command -v node >/dev/null || { echo "❌ Node.js 22+ required. Install: brew install node"; exit 1; }
 command -v gh >/dev/null || { echo "❌ GitHub CLI required. Install: brew install gh"; exit 1; }
-command -v pnpm >/dev/null || { echo "Installing pnpm..."; npm install -g pnpm; }
+command -v pnpm >/dev/null || { echo "Installing pnpm..."; npm install -g --ignore-scripts pnpm; }
 
 # 2. gh auth
 gh auth status 2>/dev/null || { echo "⚠️  Run: gh auth login"; }
@@ -30,7 +30,7 @@ echo "Linking @omega/core..."
 npm install "$(cd "$OMEGA_DIR/packages/core" && pwd)"
 
 # 5. Install deps
-npm install
+npm install --ignore-scripts
 
 # 6. Clone formbricks (if not already)
 FORMBRICKS_DIR="${FORMBRICKS_DIR:-../formbricks}"
@@ -42,7 +42,7 @@ fi
 # 7. Verify
 echo ""
 echo "=== Verification ==="
-npx tsc --noEmit && echo "✅ TypeScript: clean" || echo "❌ TypeScript errors"
+npx --no-install tsc --noEmit && echo "✅ TypeScript: clean" || echo "❌ TypeScript errors"
 node --import tsx src/self-test.ts 2>&1 | tail -1
 command -v tirion >/dev/null && echo "✅ Tirion found" || echo "⚠️  Tirion not in PATH — update TIRION_BIN in .env"
 gh auth status 2>/dev/null && echo "✅ GitHub CLI authenticated" || echo "⚠️  Run: gh auth login"
