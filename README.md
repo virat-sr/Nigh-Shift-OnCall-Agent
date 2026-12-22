@@ -103,6 +103,15 @@ npm start
 3. **Checkpoint**: State saved after every action. Kill with Ctrl+C → restart → resumes from last checkpoint.
 4. **Morning Report**: On exit, generates `morning-report.md` with summary, metrics, and recommendations.
 
+## Dashboard
+
+A live React dashboard for watching a run: KPIs, backlog-by-severity and progress charts, top SonarQube rules, before/now code-health metrics, an expandable issue list (rule, file, skip reason, links to SonarQube/GitHub, the fix diff), unpushed fix commits with diffs, a filterable activity log, and the rendered morning report. It refreshes every 5 seconds and reads `state.json`, `run.log` and the target repo locally.
+
+```bash
+npm run dashboard:install   # once
+npm run dashboard           # http://127.0.0.1:5174
+```
+
 ## CI Failure Simulator
 
 For the demo run, a GitHub Actions workflow (`simulator/nightshift-simulator.yml`) pushes commits with intentional issues every 30 minutes, simulating "developer pushes bad code at 3am." The agent autonomously detects and fixes these.
