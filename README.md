@@ -92,8 +92,8 @@ npm start
 | `OMEGA_MODEL` | LLM model string (e.g., `openrouter:anthropic/claude-sonnet-5.6`) |
 | `TIRION_BIN` | Path to Tirion binary (default: `tirion`) |
 | `TIRION_BUILD_PROVIDER_PROFILE` / `TIRION_BUILD_BASE_MODEL` | Provider and model Tirion uses (e.g. `openrouter` / `anthropic/claude-sonnet-5.6`); store the key with `tirion auth set openrouter` |
-| `OMEGA_FALLBACK_MODEL` | Optional: model the agents retry on when the primary provider fails (e.g. `gemini:gemini-4-hydrogen`, needs `GEMINI_API_KEY`) |
-| `TIRION_FALLBACK_PROVIDER_PROFILE` / `TIRION_FALLBACK_BASE_MODEL` | Optional: provider and model Tirion retries on when its primary provider fails |
+| `OMEGA_FALLBACK_MODELS` | Optional: comma-separated models the agents try in order when the primary provider fails (e.g. `mistral:mistral-medium-latest,openrouter:…`) |
+| `TIRION_FALLBACKS` | Optional: comma-separated `profile/model` entries Tirion tries in order when its provider fails |
 | `GH_TOKEN` | Optional: token for the `gh` CLI if you haven't run `gh auth login` |
 
 ## How It Works
