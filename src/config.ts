@@ -34,6 +34,8 @@ export const config = {
 
   // Omega model
   omegaModel: env.OMEGA_MODEL ?? "openrouter:anthropic/claude-sonnet-5.6",
+  // Used when the primary model's provider call fails (rate limit, no credits, outage)
+  omegaFallbackModel: env.OMEGA_FALLBACK_MODEL ?? "",
 
   // Run config
   cycleIntervalMs: Number(env.CYCLE_INTERVAL_MS ?? 180_000), // 3 min between cycles

@@ -8,8 +8,20 @@ export interface TirionResult {
   exitCode: number;
 }
 
-/** Invoke Tirion headlessly to fix an issue */
-export function invokeTirion(prompt: string): Promise<TirionResult> {
+/** Provider failures worth retrying on another model (not code or task failures). */
+const PROVIDER_FAILURE = /provider request failed|rate.?limit|\b(402|429|5\d\d)\b|Payment Required|no provider is configured/i;
+
+/** Invoke Tirion headlessly to fix an issue; retry once on the fallback model if the provider fails. */
+export async function invokeTirion(prompt: string): Promise<TirionResult> {
+  const first = await invokeTirionOnce(prompt, {});
+  const fbProfile = process.env.TIRION_FALLBACK_PROVIDER_PROFILE;
+  const fbModel = process.env.TIRION_FALLBACK_BASE_MODEL;
+  if (first.success || !fbProfile || !fbModel || !PROVIDER_FAILURE.test(first.output)) return first;
+  log("WARN", `Tirion: provider failed, retrying on ${fbProfile}/${fbModel}`);
+  return invokeTirionOnce(prompt, { TIRION_BUILD_PROVIDER_PROFILE: fbProfile, TIRION_BUILD_BASE_MODEL: fbModel });
+}
+
+function invokeTirionOnce(prompt: string, envOverride: Record<string, string>): Promise<TirionResult> {
   return new Promise((resolve) => {
     const args = [
       "--prompt", prompt,
@@ -23,7 +35,7 @@ export function invokeTirion(prompt: string): Promise<TirionResult> {
     const child = execFile(config.tirionBin, args, {
       timeout: config.tirionTimeoutMs,
       maxBuffer: 10 * 1024 * 1024, // 10MB
-      env: { ...process.env },
+      env: { ...process.env, ...envOverride },
     }, (error, stdout, stderr) => {
       if (error) {
         const code = (error as NodeJS.ErrnoException & { code?: number | string }).code;

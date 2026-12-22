@@ -7,7 +7,7 @@
  *
  * Checkpoints after every action. Kill and restart = resume from where we left off.
  */
-import { createOmega, runAgent } from "@omega/core";
+import { runAgentWithFallback } from "./tools/run-agent.js";
 import { config } from "./config.js";
 import { log } from "./tools/logger.js";
 
@@ -51,7 +51,7 @@ async function scanSonarBacklog(state: RunState): Promise<number> {
 async function handleCIFailures(state: RunState): Promise<number> {
   log("INFO", "Checking CI for failures...");
   try {
-    const result = await runAgent(
+    const result = await runAgentWithFallback(
       watcherAgent,
       `Check for CI failures since: ${state.ciCheckedAt ?? state.startedAt}. Return JSON array of failures.`,
     );
@@ -96,7 +96,7 @@ async function handleCIFailures(state: RunState): Promise<number> {
       log("INFO", `Fixing CI failure: ${failure.diagnosis.slice(0, 100)}`);
 
       try {
-        const fixResult = await runAgent(
+        const fixResult = await runAgentWithFallback(
           fixerAgent,
           `Fix this CI failure:\n${failure.diagnosis}\n\nUse fix_with_tirion to implement the fix, then commit if successful.`,
         );
@@ -136,7 +136,7 @@ async function fixNextSonarIssue(state: RunState): Promise<boolean> {
       ? `Fix SonarQube issue ${issue.rule} in file ${issue.file} at line ${issue.line}: ${issue.message}`
       : `Fix this issue: ${issue.message}`;
 
-    const result = await runAgent(
+    const result = await runAgentWithFallback(
       fixerAgent,
       `Fix this code quality issue:\n${prompt}\n\nUse fix_with_tirion to implement the fix. If successful, commit with message "fix(${issue.rule ?? "quality"}): ${issue.message.slice(0, 60)}". If Tirion can't fix it, report that it was skipped.`,
     );
@@ -177,7 +177,7 @@ async function generateReport(state: RunState): Promise<void> {
   }, null, 2);
 
   try {
-    const result = await runAgent(reporterAgent, stateJson);
+    const result = await runAgentWithFallback(reporterAgent, stateJson);
     const report = textOf(result.content) || "Report generation failed.";
     writeFileSync("morning-report.md", report);
     log("INFO", "Morning report written to morning-report.md");
