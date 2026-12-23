@@ -101,7 +101,7 @@ h1 { font-size: 20px; margin: 0; letter-spacing: -.01em; }
 .note { padding: 9px 12px; border-radius: 8px; background: var(--warn-bg); color: var(--warn-ink); margin-bottom: 12px; font-size: 13px; }
 
 /* ---------- KPIs ---------- */
-.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
 .kpi { display: flex; flex-direction: column; justify-content: flex-start; font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; box-shadow: var(--shadow); text-align: left; }
 a.kpi { text-decoration: none; }
 .kpi.clickable { cursor: pointer; transition: border-color .15s, transform .15s; }

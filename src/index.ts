@@ -61,14 +61,12 @@ async function scanSonarBacklog(state: RunState): Promise<number> {
 
 async function handleCIFailures(state: RunState): Promise<number> {
   log("INFO", "Checking CI for failures...");
+  const checkedAt = new Date().toISOString(); // before the check, so a failure during it isn't missed
   try {
     const result = await runAgentWithFallback(
       watcherAgent,
       `Check for CI failures since: ${state.ciCheckedAt ?? state.startedAt}. Return JSON array of failures.`,
     );
-
-    state.ciCheckedAt = new Date().toISOString();
-    checkpoint(state);
 
     // Parse watcher's response for failure info
     const content = textOf(result.content);
@@ -81,6 +79,18 @@ async function handleCIFailures(state: RunState): Promise<number> {
       // Not JSON — no failures or couldn't parse
     }
 
+    // Queue every new failure and save it together with the check time: a crash can't lose one.
+    const queued: Array<{ issue: Issue; diagnosis: string }> = [];
+    for (const f of failures) {
+      const id = `ci-${f.runId}`;
+      if (state.issues.some(i => i.id === id)) continue;
+      const issue: Issue = { id, source: "ci_failure", message: String(f.diagnosis ?? "CI failure"), severity: "BLOCKER", status: "pending" };
+      state.issues.push(issue);
+      queued.push({ issue, diagnosis: issue.message });
+    }
+    state.ciCheckedAt = checkedAt;
+    checkpoint(state);
+
     if (failures.length === 0) {
       log("INFO", "No CI failures found");
       return 0;
@@ -88,30 +98,20 @@ async function handleCIFailures(state: RunState): Promise<number> {
 
     log("WARN", `Found ${failures.length} CI failure(s)!`);
 
-    for (const failure of failures) {
+    for (const { issue, diagnosis } of queued) {
       if (!running) break;
+      const issueId = issue.id;
+      issue.status = "in_progress";
+      checkpoint(state);
 
-      const issueId = `ci-${failure.runId}`;
-      // Skip if already processed
-      if (state.issues.some(i => i.id === issueId)) continue;
-
-      const issue: Issue = {
-        id: issueId,
-        source: "ci_failure",
-        message: failure.diagnosis,
-        severity: "BLOCKER",
-        status: "in_progress",
-      };
-      state.issues.push(issue);
-
-      log("INFO", `Fixing CI failure: ${failure.diagnosis.slice(0, 100)}`);
+      log("INFO", `Fixing CI failure: ${diagnosis.slice(0, 100)}`);
 
       try {
         resetTirionAttempts();
         const headBefore = await gitInRepo(["rev-parse", "HEAD"]);
         const fixResult = await runAgentWithFallback(
           fixerAgent,
-          `Fix this CI failure:\n${failure.diagnosis}\n\nUse fix_with_tirion to implement the fix, then commit if successful. ` +
+          `Fix this CI failure:\n${diagnosis}\n\nUse fix_with_tirion to implement the fix, then commit if successful. ` +
           `Fix the code, not the check: never weaken, disable or rewrite a CI check, linter or validation workflow to make it pass. ` +
           `If the failure is about the pull request itself (its title or description) rather than the code, do not change any files; report it as skipped.`,
         );
@@ -121,12 +121,14 @@ async function handleCIFailures(state: RunState): Promise<number> {
         if (headAfter !== headBefore) {
           markFixed(state, issueId, headAfter.slice(0, 7));
           log("FIX", `CI fix applied: ${issueId} (${headAfter.slice(0, 7)})`);
+        } else if (!running) {
+          log("INFO", `Interrupted while fixing ${issueId}; it resumes on the next start`);
         } else {
           markSkipped(state, issueId, output.slice(0, 300) || "No commit was made");
           log("SKIP", `CI fix skipped: ${issueId}`);
         }
       } catch (err) {
-        markSkipped(state, issueId, String(err));
+        if (running) markSkipped(state, issueId, String(err));
         log("ERROR", `CI fix error: ${err}`);
       } finally {
         await discardUncommitted(); // never leave a half-made CI edit for the next fix to commit
