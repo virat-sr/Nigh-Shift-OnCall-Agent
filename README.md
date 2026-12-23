@@ -1,6 +1,6 @@
 # 🌙 Nocturne
 
-**An overnight on-call engineer for your repo.** Nocturne watches CI, works through your SonarQube backlog one issue at a time, has an AI coding agent fix the code, rejects fixes that only game the rule, and saves its progress after every step. In the morning you get a draft pull request with one commit per fix, a morning report at 8 AM on the PR, in Slack and by email, and a live dashboard of everything it tried.
+**An overnight on-call engineer for your repo.** Nocturne watches CI, works through your SonarQube backlog one issue at a time, has an AI coding agent fix the code, rejects fixes that only game the rule, and saves its progress after every step. In the morning you get a draft pull request with one commit per fix, a morning report at 9 AM on the PR, in Slack and by email, and a live dashboard of everything it tried.
 
 > Built for the [WeMakeDevs NightShift Hackathon](https://www.wemakedevs.org/hackathons/nightshift) with **Omega** (agent orchestration), **Tirion** (coding agent) and **SonarQube Cloud** (detection and validation).
 
