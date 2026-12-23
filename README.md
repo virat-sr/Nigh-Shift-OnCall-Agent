@@ -36,6 +36,18 @@
 
 The idea: **SonarQube detects → the Omega Fixer briefs Tirion → Tirion edits → the Fixer reviews the diff → commit or skip → checkpoint.**
 
+### Together: what neither could do alone
+
+| Combination | What it gives |
+|---|---|
+| **SonarQube + Omega + Tirion** | A backlog that works itself: SonarQube supplies the exact issue, Omega picks up the job, Tirion fixes it. |
+| **Omega + Tirion + Git** | Honest results. The loop compares Git before and after: a new commit means fixed, no commit means skipped, whatever the AI says. |
+| **GitHub Actions + Omega + Tirion** | It can repair broken CI, including CI it broke itself (story below). |
+| **Orchestrator + Omega + Tirion** | Crash recovery. Our TypeScript loop saves each step, stops any leftover Tirion process and restarts only the interrupted issue. |
+| **Omega + SonarQube + Slack + email + GitHub** | The Reporter's write-up is posted on the PR and attached to the email, with the results in Slack. |
+
+**The CI it broke itself:** while fixing a SonarQube issue, the agent added `--only-binary :all:` to a workflow command ([`0e15dfe`](https://github.com/virat-sr/formbricks-fork/commit/0e15dfe)). The unquoted colons made the workflow file invalid YAML, so GitHub Actions couldn't start it. The next morning the Watcher picked up the failed run, and the Fixer and Tirion quoted the command and committed the repair ([`08fe8fd`](https://github.com/virat-sr/formbricks-fork/commit/08fe8fd)).
+
 ## Architecture
 
 Read it from left to right. The dotted arrow is the feedback loop: a fix that breaks CI comes back as new work.
