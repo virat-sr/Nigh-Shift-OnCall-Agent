@@ -297,6 +297,10 @@ npm run report:preview        # write runs/preview/email.html and slack.json wit
 
 Review the night's work in the dashboard's **Commits** tab, or with `git log origin/main..HEAD` in the target repo, and push the commits you want to keep.
 
+### Unattended run log
+
+[`runs/2026-12-23-unattended-run.log`](runs/2026-12-23-unattended-run.log) is the timestamped log of one continuous session against the formbricks fork. [`runs/README.md`](runs/README.md) sums it up hour by hour.
+
 ## Project layout
 
 ```
