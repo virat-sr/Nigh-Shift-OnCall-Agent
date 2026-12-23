@@ -37,53 +37,21 @@ The idea: **SonarQube detects → the Omega Fixer briefs Tirion → Tirion edits
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    subgraph EXT["External services"]
-        GH["GitHub<br/>fork + Actions CI"]
-        SQ["SonarQube Cloud<br/>issues · metrics · quality gate"]
-        LLM["LLM providers<br/>NVIDIA → Mistral → Gemini → OpenRouter"]
-    end
+Read it from left to right. The dotted arrow is the feedback loop: a fix that breaks CI comes back as new work.
 
-    subgraph NS["Nocturne (Node 22 · TypeScript)"]
-        LOOP["Orchestrator loop<br/>src/index.ts"]
-        subgraph OMEGA["Omega agents"]
-            W["🔍 Watcher<br/>diagnoses CI failures"]
-            F["🛠 Fixer<br/>briefs Tirion · reviews diff · commits"]
-            R["📊 Reporter<br/>morning report"]
-        end
-        TOOLS["Tools<br/>gh · git · SonarQube API · Tirion"]
-        STATE[("state.json<br/>checkpoint")]
-        LOG[("run.log")]
-    end
+![Nocturne architecture: SonarQube and GitHub Actions find problems, Omega agents decide, Tirion fixes, Git proves it, and Slack, email and a PR comment report it](docs/architecture.svg)
 
-    TIRION["⚙️ Tirion<br/>headless coding agent"]
-    REPO[("Target repo clone<br/>formbricks fork")]
-    DASH["🖥 Dashboard<br/>React + Vite :5174"]
-    REPORT["morning-report.md"]
-    subgraph DELIVER["Morning delivery (REPORT_AT)"]
-        SLACK["💬 Slack<br/>bot or webhook"]
-        MAIL["✉️ Email<br/>SMTP"]
-        PRC["📝 Draft PR comment"]
-    end
+These parts support every step, so they're listed here instead of drawn as arrows:
 
-    LOOP --> W & F
-    LOOP -- "at REPORT_AT and on exit" --> R
-    W & F & R --> TOOLS
-    W & F & R -. "model calls" .-> LLM
-    TOOLS -- "gh run list / logs" --> GH
-    TOOLS -- "issues, metrics" --> SQ
-    TOOLS -- "fix_with_tirion" --> TIRION
-    TIRION -. "model calls" .-> LLM
-    TIRION -- "edits files" --> REPO
-    TOOLS -- "git diff / commit" --> REPO
-    LOOP -- "after every action" --> STATE
-    LOOP --> LOG
-    R --> REPORT
-    REPORT -- "at REPORT_AT" --> SLACK & MAIL & PRC
-    DASH -- "reads" --> STATE & LOG & REPO & REPORT
-    DASH -- "live metrics" --> SQ
-```
+| Part | What it does | Connects to |
+|---|---|---|
+| **Orchestrator loop** (`src/index.ts`) | Runs the Watcher and Fixer every cycle, and the Reporter at `REPORT_AT` and on exit | The three agents, `state.json`, `run.log` |
+| **Agent tools** (`src/tools/`) | The only way agents reach the outside world: `gh`, `git`, the SonarQube API and Tirion | GitHub, SonarQube Cloud, Tirion, the target repo clone |
+| **`state.json`** | Checkpoint after every action, used to resume after a crash | Written by the loop, read by the dashboard |
+| **`run.log`** | Timestamped log of everything the agents do | Written by the loop, read by the dashboard |
+| **`morning-report.md`** | The Reporter's write-up | Sent to Slack, email and the draft PR |
+| **LLM providers** | NVIDIA → Mistral → Gemini → OpenRouter, the next one used when one fails | All three agents and Tirion |
+| **Dashboard** (React + Vite, `:5174`) | Read-only live view | `state.json`, `run.log`, `morning-report.md`, the target repo, SonarQube Cloud |
 
 ## One cycle, step by step
 

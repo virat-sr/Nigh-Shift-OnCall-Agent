@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1040" font-family="Helvetica, Arial, sans-serif" role="img" aria-label="Nocturne architecture: find, decide, fix, prove, tell"><defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#334155"/></marker><marker id="b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#64748b"/></marker></defs><rect width="1920" height="1040" fill="#ffffff"/><text x="960" y="62" font-size="44" font-weight="700" fill="#0f172a" text-anchor="middle">Omega decides. Tirion fixes. Git proves it.</text>
+<rect x="40" y="190" width="328" height="530" rx="18" fill="#f1f5f9" stroke="#94a3b8" stroke-width="2.5"/>
+<text x="204.0" y="234" font-size="28" font-weight="700" fill="#475569" text-anchor="middle">1 · FIND</text>
+<text x="204.0" y="267" font-size="24" font-weight="400" fill="#475569" text-anchor="middle">what&#x27;s wrong</text>
+<rect x="56" y="288.0" width="296" height="199.0" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+<text x="204.0" y="365.5" font-size="28" font-weight="700" fill="#0f172a" text-anchor="middle">SonarQube Cloud</text>
+<text x="204.0" y="401.5" font-size="24" font-weight="400" fill="#334155" text-anchor="middle">rule, file, line,</text>
+<text x="204.0" y="432.5" font-size="24" font-weight="400" fill="#334155" text-anchor="middle">severity, metrics</text>
+<rect x="56" y="503.0" width="296" height="199.0" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+<text x="204.0" y="580.5" font-size="28" font-weight="700" fill="#0f172a" text-anchor="middle">GitHub Actions</text>
+<text x="204.0" y="616.5" font-size="24" font-weight="400" fill="#334155" text-anchor="middle">failed runs</text>
+<text x="204.0" y="647.5" font-size="24" font-weight="400" fill="#334155" text-anchor="middle">and their logs</text>
+<path d="M373 455.0h38" stroke="#334155" stroke-width="5" fill="none" marker-end="url(#a)"/>
+<rect x="418" y="190" width="328" height="530" rx="18" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2.5"/>
+<text x="582.0" y="234" font-size="28" font-weight="700" fill="#7c3aed" text-anchor="middle">2 · DECIDE</text>
+<text x="582.0" y="267" font-size="24" font-weight="400" fill="#7c3aed" text-anchor="middle">Omega agents</text>
+<rect x="434" y="288.0" width="296" height="127.33333333333333" rx="14" fill="#ffffff" stroke="#7c3aed" stroke-width="2"/>
+<text x="582.0" y="345.1666666666667" font-size="28" font-weight="700" fill="#0f172a" text-anchor="middle">Watcher</text>
+<text x="582.0" y="381.1666666666667" font-size="24" font-weight="400" fill="#334155" text-anchor="middle">diagnoses CI failures</text>
+<rect x="434" y="431.3333333333333" width="296" height="127.33333333333333" rx="14" fill="#ffffff" stroke="#7c3aed" stroke-width="2"/>
+<text x="582.0" y="473.0" font-size="28" font-weight="700" fill="#0f172a" text-anchor="middle">Fixer</text>
+<text x="582.0" y="509.0" font-size="24" font-weight="400" fill="#334155" text-anchor="middle">briefs Tirion, reads the</text>
+<text x="582.0" y="540.0" font-size="24" font-weight="400" fill="#334155" text-anchor="middle">diff, commits or skips</text>
+<rect x="434" y="574.6666666666666" width="296" height="127.33333333333333" rx="14" fill="#ffffff" stroke="#7c3aed" stroke-width="2"/>
+<text x="582.0" y="616.3333333333333" font-size="28" font-weight="700" fill="#0f172a" text-anchor="middle">Reporter</text>
+<text x="582.0" y="652.3333333333333" font-size="24" font-weight="400" fill="#334155" text-anchor="middle">writes the morning</text>
+<text x="582.0" y="683.3333333333333" font-size="24" font-weight="400" fill="#334155" text-anchor="middle">report</text>
+<path d="M751 455.0h38" stroke="#334155" stroke-width="5" fill="none" marker-end="url(#a)"/>
+<rect x="796" y="190" width="328" height="530" rx="18" fill="#eff6ff" stroke="#2563eb" stroke-width="2.5"/>
+<text x="960.0" y="234" font-size="28" font-weight="700" fill="#2563eb" text-anchor="middle">3 · FIX</text>
+<text x="960.0" y="267" font-size="24" font-weight="400" fill="#2563eb" text-anchor="middle">headless coding agent</text>
+<rect x="812" y="288.0" width="296" height="414.0" rx="14" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
+<text x="960.0" y="411.0" font-size="28" font-weight="700" fill="#0f172a" text-anchor="middle">Tirion</text>
+<text x="960.0" y="447.0" font-size="24" font-weight="400" fill="#334155" text-anchor="middle">called by the Fixer</text>
+<text x="960.0" y="478.0" font-size="24" font-weight="400" fill="#334155" text-anchor="middle">as fix_with_tirion</text>
+<text x="960.0" y="509.0" font-size="24" font-weight="400" fill="#334155" text-anchor="middle"></text>
+<text x="960.0" y="540.0" font-size="24" font-weight="400" fill="#334155" text-anchor="middle">reads the code,</text>
+<text x="960.0" y="571.0" font-size="24" font-weight="400" fill="#334155" text-anchor="middle">edits it,</text>
+<text x="960.0" y="602.0" font-size="24" font-weight="400" fill="#334155" text-anchor="middle">runs checks</text>
+<path d="M1129 455.0h38" stroke="#334155" stroke-width="5" fill="none" marker-end="url(#a)"/>
+<rect x="1174" y="190" width="328" height="530" rx="18" fill="#f1f5f9" stroke="#94a3b8" stroke-width="2.5"/>
+<text x="1338.0" y="234" font-size="28" font-weight="700" fill="#475569" text-anchor="middle">4 · PROVE</text>
+<text x="1338.0" y="267" font-size="24" font-weight="400" fill="#475569" text-anchor="middle">Git, not the AI&#x27;s word</text>
+<rect x="1190" y="288.0" width="296" height="199.0" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+<text x="1338.0" y="381.0" font-size="28" font-weight="700" fill="#0f172a" text-anchor="middle">Git commit</text>
+<text x="1338.0" y="417.0" font-size="24" font-weight="400" fill="#334155" text-anchor="middle">no commit = not fixed</text>
+<rect x="1190" y="503.0" width="296" height="199.0" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+<text x="1338.0" y="580.5" font-size="28" font-weight="700" fill="#0f172a" text-anchor="middle">Draft PR</text>
+<text x="1338.0" y="616.5" font-size="24" font-weight="400" fill="#334155" text-anchor="middle">re-checked by CI</text>
+<text x="1338.0" y="647.5" font-size="24" font-weight="400" fill="#334155" text-anchor="middle">and SonarQube</text>
+<path d="M1507 455.0h38" stroke="#334155" stroke-width="5" fill="none" marker-end="url(#a)"/>
+<rect x="1552" y="190" width="328" height="530" rx="18" fill="#f1f5f9" stroke="#94a3b8" stroke-width="2.5"/>
+<text x="1716.0" y="234" font-size="28" font-weight="700" fill="#475569" text-anchor="middle">5 · TELL</text>
+<text x="1716.0" y="267" font-size="24" font-weight="400" fill="#475569" text-anchor="middle">every morning</text>
+<rect x="1568" y="288.0" width="296" height="127.33333333333333" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+<text x="1716.0" y="329.6666666666667" font-size="28" font-weight="700" fill="#0f172a" text-anchor="middle">Slack</text>
+<text x="1716.0" y="365.6666666666667" font-size="24" font-weight="400" fill="#334155" text-anchor="middle">every fix with its</text>
+<text x="1716.0" y="396.6666666666667" font-size="24" font-weight="400" fill="#334155" text-anchor="middle">commit link</text>
+<rect x="1568" y="431.3333333333333" width="296" height="127.33333333333333" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+<text x="1716.0" y="473.0" font-size="28" font-weight="700" fill="#0f172a" text-anchor="middle">Email</text>
+<text x="1716.0" y="509.0" font-size="24" font-weight="400" fill="#334155" text-anchor="middle">same report, full</text>
+<text x="1716.0" y="540.0" font-size="24" font-weight="400" fill="#334155" text-anchor="middle">write-up attached</text>
+<rect x="1568" y="574.6666666666666" width="296" height="127.33333333333333" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+<text x="1716.0" y="631.8333333333333" font-size="28" font-weight="700" fill="#0f172a" text-anchor="middle">PR comment</text>
+<text x="1716.0" y="667.8333333333333" font-size="24" font-weight="400" fill="#334155" text-anchor="middle">full report</text>
+<path d="M1338.0 187V140H204.0V183" stroke="#64748b" stroke-width="3" stroke-dasharray="9 7" fill="none" marker-end="url(#b)"/>
+<text x="771.0" y="127" font-size="24" font-weight="600" fill="#475569" text-anchor="middle">a failed check comes back as new work</text>
+<rect x="40" y="765" width="1840" height="250" rx="18" fill="#f8fafc" stroke="#94a3b8" stroke-width="2.5"/>
+<text x="960" y="806" font-size="25" font-weight="700" fill="#475569" text-anchor="middle">RUNNING UNDER EVERY STEP</text>
+<rect x="60.0" y="828" width="435.0" height="165" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+<text x="277.5" y="888.5" font-size="28" font-weight="700" fill="#0f172a" text-anchor="middle">Orchestrator loop</text>
+<text x="277.5" y="924.5" font-size="24" font-weight="400" fill="#334155" text-anchor="middle">TypeScript: runs the agents</text>
+<text x="277.5" y="955.5" font-size="24" font-weight="400" fill="#334155" text-anchor="middle">and picks the next issue</text>
+<rect x="515.0" y="828" width="435.0" height="165" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+<text x="732.5" y="888.5" font-size="28" font-weight="700" fill="#0f172a" text-anchor="middle">state.json</text>
+<text x="732.5" y="924.5" font-size="24" font-weight="400" fill="#334155" text-anchor="middle">saves every step, resumes</text>
+<text x="732.5" y="955.5" font-size="24" font-weight="400" fill="#334155" text-anchor="middle">the same issue after a crash</text>
+<rect x="970.0" y="828" width="435.0" height="165" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+<text x="1187.5" y="888.5" font-size="28" font-weight="700" fill="#0f172a" text-anchor="middle">Model fallbacks</text>
+<text x="1187.5" y="924.5" font-size="24" font-weight="400" fill="#334155" text-anchor="middle">NVIDIA → Mistral →</text>
+<text x="1187.5" y="955.5" font-size="24" font-weight="400" fill="#334155" text-anchor="middle">Gemini → OpenRouter</text>
+<rect x="1425.0" y="828" width="435.0" height="165" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+<text x="1642.5" y="888.5" font-size="28" font-weight="700" fill="#0f172a" text-anchor="middle">Dashboard + run.log</text>
+<text x="1642.5" y="924.5" font-size="24" font-weight="400" fill="#334155" text-anchor="middle">live view and a</text>
+<text x="1642.5" y="955.5" font-size="24" font-weight="400" fill="#334155" text-anchor="middle">timestamped log</text></svg>
