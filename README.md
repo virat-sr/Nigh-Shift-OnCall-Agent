@@ -41,7 +41,59 @@ Read it from left to right. The dotted arrow is the feedback loop: a fix that br
 
 ![Nocturne architecture: SonarQube and GitHub Actions find problems, Omega agents decide, Tirion fixes, Git proves it, and Slack, email and a PR comment report it](docs/architecture.svg)
 
-These parts support every step, so they're listed here instead of drawn as arrows:
+### Detailed view
+
+The same system with every component and connection drawn in:
+
+```mermaid
+flowchart LR
+    subgraph EXT["External services"]
+        GH["GitHub<br/>fork + Actions CI"]
+        SQ["SonarQube Cloud<br/>issues · metrics · quality gate"]
+        LLM["LLM providers<br/>NVIDIA → Mistral → Gemini → OpenRouter"]
+    end
+
+    subgraph NS["Nocturne (Node 22 · TypeScript)"]
+        LOOP["Orchestrator loop<br/>src/index.ts"]
+        subgraph OMEGA["Omega agents"]
+            W["🔍 Watcher<br/>diagnoses CI failures"]
+            F["🛠 Fixer<br/>briefs Tirion · reviews diff · commits"]
+            R["📊 Reporter<br/>morning report"]
+        end
+        TOOLS["Tools<br/>gh · git · SonarQube API · Tirion"]
+        STATE[("state.json<br/>checkpoint")]
+        LOG[("run.log")]
+    end
+
+    TIRION["⚙️ Tirion<br/>headless coding agent"]
+    REPO[("Target repo clone<br/>formbricks fork")]
+    DASH["🖥 Dashboard<br/>React + Vite :5174"]
+    REPORT["morning-report.md"]
+    subgraph DELIVER["Morning delivery (REPORT_AT)"]
+        SLACK["💬 Slack<br/>bot or webhook"]
+        MAIL["✉️ Email<br/>SMTP"]
+        PRC["📝 Draft PR comment"]
+    end
+
+    LOOP --> W & F
+    LOOP -- "at REPORT_AT and on exit" --> R
+    W & F & R --> TOOLS
+    W & F & R -. "model calls" .-> LLM
+    TOOLS -- "gh run list / logs" --> GH
+    TOOLS -- "issues, metrics" --> SQ
+    TOOLS -- "fix_with_tirion" --> TIRION
+    TIRION -. "model calls" .-> LLM
+    TIRION -- "edits files" --> REPO
+    TOOLS -- "git diff / commit" --> REPO
+    LOOP -- "after every action" --> STATE
+    LOOP --> LOG
+    R --> REPORT
+    REPORT -- "at REPORT_AT" --> SLACK & MAIL & PRC
+    DASH -- "reads" --> STATE & LOG & REPO & REPORT
+    DASH -- "live metrics" --> SQ
+```
+
+What the supporting parts do:
 
 | Part | What it does | Connects to |
 |---|---|---|
