@@ -46,7 +46,7 @@ function runStats(logFile: string, startedAt: string | undefined) {
     const t = Date.parse(line.slice(1, 25));
     if (!Number.isFinite(t) || t < since) continue;
     const msg = line.slice(line.indexOf("] ", 27) + 2);
-    if (msg.startsWith("=== NightShift On-Call Agent Starting")) sessions.push({ start: t, end: t });
+    if (/^=== (NightShift On-Call|Nocturne) Agent Starting/.test(msg)) sessions.push({ start: t, end: t });
     else if (sessions.length) sessions[sessions.length - 1].end = t;
     if (/^(Fixed|CI fix applied):/.test(msg)) progress.push({ t, fixed: ++fixed, skipped });
     else if (/^(Skipped|CI fix skipped):|^Fix error for /.test(msg)) progress.push({ t, fixed, skipped: ++skipped });
@@ -112,7 +112,7 @@ let sonarCache: { at: number; data: unknown } = { at: 0, data: null };
 
 function api(): Plugin {
   return {
-    name: "nightshift-api",
+    name: "nocturne-api",
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
         if (!req.url?.startsWith("/api/")) return next();

@@ -1,6 +1,6 @@
-# 🌙 NightShift On-Call
+# 🌙 Nocturne
 
-**An overnight on-call engineer for your repo.** NightShift watches CI, works through your SonarQube backlog one issue at a time, has an AI coding agent fix the code, rejects fixes that only game the rule, and saves its progress after every step. In the morning you get a draft pull request with one commit per fix, a morning report at 8 AM on the PR, in Slack and by email, and a live dashboard of everything it tried.
+**An overnight on-call engineer for your repo.** Nocturne watches CI, works through your SonarQube backlog one issue at a time, has an AI coding agent fix the code, rejects fixes that only game the rule, and saves its progress after every step. In the morning you get a draft pull request with one commit per fix, a morning report at 8 AM on the PR, in Slack and by email, and a live dashboard of everything it tried.
 
 > Built for the [WeMakeDevs NightShift Hackathon](https://www.wemakedevs.org/hackathons/nightshift) with **Omega** (agent orchestration), **Tirion** (coding agent) and **SonarQube Cloud** (detection and validation).
 
@@ -31,7 +31,7 @@
 | **SonarQube Cloud** | *The eyes.* Detects bugs, vulnerabilities and code smells, and reports project health before and after. |
 | **Omega** (`@omega/core`) | *The judgement.* Runs the LLM agents (Watcher, Fixer, Reporter) that call tools, write Tirion's instructions and decide whether a change deserves a commit. |
 | **Tirion** | *The hands.* A headless coding agent that reads the target repo and edits the code. |
-| **NightShift loop** (`src/index.ts`) | *The schedule.* Plain TypeScript: CI first, then one backlog issue, checkpoint, sleep, repeat. |
+| **Nocturne loop** (`src/index.ts`) | *The schedule.* Plain TypeScript: CI first, then one backlog issue, checkpoint, sleep, repeat. |
 
 The idea: **SonarQube detects → the Omega Fixer briefs Tirion → Tirion edits → the Fixer reviews the diff → commit or skip → checkpoint.**
 
@@ -45,7 +45,7 @@ flowchart LR
         LLM["LLM providers<br/>NVIDIA → Mistral → Gemini → OpenRouter"]
     end
 
-    subgraph NS["NightShift (Node 22 · TypeScript)"]
+    subgraph NS["Nocturne (Node 22 · TypeScript)"]
         LOOP["Orchestrator loop<br/>src/index.ts"]
         subgraph OMEGA["Omega agents"]
             W["🔍 Watcher<br/>diagnoses CI failures"]
@@ -123,7 +123,7 @@ Kill it at any moment (`Ctrl+C` or `kill -9`) and restart: it resumes from the n
 
 ## Safety rails
 
-An overnight agent with write access to a codebase needs guard rails. NightShift has these:
+An overnight agent with write access to a codebase needs guard rails. Nocturne has these:
 
 | Rail | What it prevents |
 |---|---|
@@ -183,8 +183,8 @@ npm run dashboard           # http://127.0.0.1:5174
 ### 1. Clone and build
 
 ```bash
-git clone https://github.com/virat-sr/Nigh-Shift-OnCall-Agent.git nightshift-oncall
-cd nightshift-oncall && nvm use
+git clone https://github.com/virat-sr/Nocturne.git nocturne
+cd nocturne && nvm use
 
 # Omega lives next to this repo (package.json points at ../omega/packages/core)
 git clone --depth 1 https://github.com/future-agi/omega.git ../omega
@@ -197,7 +197,7 @@ npm install
 
 ### 2. Target repo
 
-Fork the repo you want NightShift to look after, clone **your fork** (so commits belong to you), and import it into SonarQube Cloud.
+Fork the repo you want Nocturne to look after, clone **your fork** (so commits belong to you), and import it into SonarQube Cloud.
 
 ```bash
 git clone https://github.com/<you>/<fork>.git ../formbricks
@@ -251,13 +251,13 @@ All settings live in `.env`, which is gitignored. `.env.example` lists them all.
 | `TIRION_BIN` | Tirion binary (default `tirion`) |
 | `TIRION_BUILD_PROVIDER_PROFILE`, `TIRION_BUILD_BASE_MODEL` | Tirion's main provider profile and model |
 | `TIRION_FALLBACKS` | Comma-separated `profile/model` entries Tirion tries in order |
-| `TIRION_FULL_ACCESS_AVAILABLE` | Must be `1`: NightShift runs Tirion with `--access full`, limited to the target repo |
+| `TIRION_FULL_ACCESS_AVAILABLE` | Must be `1`: Nocturne runs Tirion with `--access full`, limited to the target repo |
 | `NVIDIA_API_KEY`, `MISTRAL_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY` | Provider keys (Omega reads them directly) |
 | `CYCLE_INTERVAL_MS` | Time between cycles (default 3 min; 15 min suits free tiers) |
 | `TIRION_TIMEOUT_MS` | Time limit for one Tirion fix (default 5 min) |
 | `MAX_TIRION_ATTEMPTS` | Tirion calls allowed per issue before it's skipped (default 2), so one hard issue can't eat the night |
 | `PUSH_BRANCH` | `true` (default): push each fix to the run's branch and keep one draft PR. `false`: local commits only |
-| `BRANCH_PREFIX` | Branch name prefix (default `nightshift/`, giving `nightshift/<date>`) |
+| `BRANCH_PREFIX` | Branch name prefix (default `nocturne/`, giving `nocturne/<date>`) |
 | `SLACK_BOT_TOKEN`, `SLACK_CHANNEL` | Slack bot token (`xoxb-…`, needs the `chat:write` scope) and the channel to post the morning report in (`#name` or channel ID). Invite the bot to the channel first: `/invite @your-bot` |
 | `SLACK_WEBHOOK_URL` | Alternative to the bot token: a Slack incoming webhook for one channel |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `MAIL_TO` | Email delivery over SMTP (Gmail: `smtp.gmail.com`, port 465, an App Password). `MAIL_TO` takes a comma-separated list |
@@ -281,7 +281,7 @@ npm run report:preview        # write runs/preview/email.html and slack.json wit
 ```
 
 **Where the fixes and the report go:**
-- **Fixes:** each fix is committed in the target repo, then pushed to a branch for the run, such as `nightshift/2026-12-22`. The push never touches `main`. On the first push the agent opens **one draft PR** for the run and keeps adding to it. A failed push only logs a warning; the commit stays local and is pushed next cycle, or on the next start after a crash.
+- **Fixes:** each fix is committed in the target repo, then pushed to a branch for the run, such as `nocturne/2026-12-22`. The push never touches `main`. On the first push the agent opens **one draft PR** for the run and keeps adding to it. A failed push only logs a warning; the commit stays local and is pushed next cycle, or on the next start after a crash.
 - **Morning report:** `morning-report.md` is rewritten after every cycle with a plain summary, so a report exists even after a hard crash. At `REPORT_AT` (default 08:00, local time) the Omega reporter agent writes the full report, posts it as a comment on the run's PR, sends it to **Slack** (bot token or webhook) and **email** (SMTP) if configured, as designed layouts built from the run's data (summary tiles, every fix grouped by severity with its file and a clickable commit link, every skipped issue with its reason, the backlog left, and a button to the PR; the email attaches the reporter agent's full write-up), and saves a dated copy in `runs/`. It also writes the full report on Ctrl+C. To publish at any other time, run `npm run report -- --publish`.
 
 **Overnight on a Mac:** use `npm run night` and keep the Mac plugged in with the lid open (or an external display attached). A sleeping Mac pauses the agent; closing the lid on battery forces sleep even with `caffeinate`.
@@ -322,7 +322,7 @@ simulator/            GitHub Actions workflow that introduces known issues for d
 
 ## CI failure simulator
 
-For demos, `simulator/nightshift-simulator.yml` is a GitHub Actions workflow that pushes a commit with a known issue every 30 minutes, standing in for "someone pushed bad code at 3 a.m." NightShift's detection, diagnosis and fix are real and autonomous; the simulator only supplies the problems. To use it, copy the workflow into the target repo's `.github/workflows/`.
+For demos, `simulator/nocturne-simulator.yml` is a GitHub Actions workflow that pushes a commit with a known issue every 30 minutes, standing in for "someone pushed bad code at 3 a.m." Nocturne's detection, diagnosis and fix are real and autonomous; the simulator only supplies the problems. To use it, copy the workflow into the target repo's `.github/workflows/`.
 
 ## Tools used
 

@@ -1,9 +1,9 @@
-# NightShift CI Failure Simulator
+# Nocturne CI Failure Simulator
 # Copy this to .github/workflows/ in the target (forked) repo.
 # Pushes one intentional issue every 30 minutes to simulate "3am developer pushes bad code".
 # DISCLOSED IN README: This is a demo harness. The agent's autonomous response is real.
 
-name: NightShift Issue Simulator
+name: Nocturne Issue Simulator
 on:
   schedule:
     - cron: '*/30 * * * *'
@@ -28,7 +28,7 @@ jobs:
         id: pick
         run: |
           # Track which issue we're on via a counter file
-          COUNTER_FILE=".nightshift-simulator-counter"
+          COUNTER_FILE=".nocturne-simulator-counter"
           if [ -f "$COUNTER_FILE" ]; then
             INDEX=$(cat "$COUNTER_FILE")
           else
@@ -61,59 +61,59 @@ jobs:
           case $INDEX in
             0)
               # Unused variable
-              sed -i '1i const tempDebug = Date.now(); // nightshift-sim: unused variable' apps/web/app/layout.tsx 2>/dev/null || \
-              echo 'const tempDebug = Date.now(); // nightshift-sim: unused variable' >> src/index.ts
+              sed -i '1i const tempDebug = Date.now(); // nocturne-sim: unused variable' apps/web/app/layout.tsx 2>/dev/null || \
+              echo 'const tempDebug = Date.now(); // nocturne-sim: unused variable' >> src/index.ts
               MSG="sim: add unused debug variable"
               ;;
             1)
               # Console.log in production
-              find packages/lib -name "*.ts" -type f | head -1 | xargs -I{} sed -i '1i console.log("nightshift-sim: debug log left in production");' {}
+              find packages/lib -name "*.ts" -type f | head -1 | xargs -I{} sed -i '1i console.log("nocturne-sim: debug log left in production");' {}
               MSG="sim: leave console.log in production code"
               ;;
             2)
               # TODO without issue link
-              find apps -name "*.ts" -type f | head -1 | xargs -I{} sed -i '1i // TODO: fix this later (nightshift-sim)' {}
+              find apps -name "*.ts" -type f | head -1 | xargs -I{} sed -i '1i // TODO: fix this later (nocturne-sim)' {}
               MSG="sim: add TODO without issue reference"
               ;;
             3)
               # Magic number
-              find packages/lib -name "*.ts" -type f | head -3 | tail -1 | xargs -I{} sed -i 's/const [A-Z_]*= *[0-9]*/const NIGHTSHIFT_MAGIC = 42; \/\/ nightshift-sim\n&/' {}
+              find packages/lib -name "*.ts" -type f | head -3 | tail -1 | xargs -I{} sed -i 's/const [A-Z_]*= *[0-9]*/const NOCTURNE_MAGIC = 42; \/\/ nocturne-sim\n&/' {}
               MSG="sim: introduce magic number"
               ;;
             4)
               # Empty catch block
-              find apps -name "*.ts" -type f | head -2 | tail -1 | xargs -I{} sh -c 'echo "try { JSON.parse(\"invalid\"); } catch(e) { /* nightshift-sim: empty catch */ }" >> {}'
+              find apps -name "*.ts" -type f | head -2 | tail -1 | xargs -I{} sh -c 'echo "try { JSON.parse(\"invalid\"); } catch(e) { /* nocturne-sim: empty catch */ }" >> {}'
               MSG="sim: add empty catch block"
               ;;
             5)
               # Type assertion as any
-              find packages -name "*.ts" -type f | head -1 | xargs -I{} sed -i '1i const nightshiftSimUnsafe = (undefined as any).property; // nightshift-sim' {}
+              find packages -name "*.ts" -type f | head -1 | xargs -I{} sed -i '1i const nocturneSimUnsafe = (undefined as any).property; // nocturne-sim' {}
               MSG="sim: unsafe type assertion"
               ;;
             6)
               # Duplicate import
-              find apps -name "*.tsx" -type f | head -1 | xargs -I{} sed -i '1i import React from "react"; // nightshift-sim: duplicate import' {}
+              find apps -name "*.tsx" -type f | head -1 | xargs -I{} sed -i '1i import React from "react"; // nocturne-sim: duplicate import' {}
               MSG="sim: add duplicate import"
               ;;
             7)
               # Dead code after return
-              find packages/lib -name "*.ts" -type f | head -4 | tail -1 | xargs -I{} sh -c 'echo "function nightshiftDeadCode() { return true; console.log(\"unreachable\"); }" >> {}'
+              find packages/lib -name "*.ts" -type f | head -4 | tail -1 | xargs -I{} sh -c 'echo "function nocturneDeadCode() { return true; console.log(\"unreachable\"); }" >> {}'
               MSG="sim: add unreachable code"
               ;;
             8)
               # Overly complex condition
-              find apps -name "*.ts" -type f | head -3 | tail -1 | xargs -I{} sh -c 'echo "const nightshiftComplex = (a: boolean, b: boolean, c: boolean, d: boolean) => a ? (b ? (c ? (d ? 1 : 2) : 3) : 4) : 5; // nightshift-sim" >> {}'
+              find apps -name "*.ts" -type f | head -3 | tail -1 | xargs -I{} sh -c 'echo "const nocturneComplex = (a: boolean, b: boolean, c: boolean, d: boolean) => a ? (b ? (c ? (d ? 1 : 2) : 3) : 4) : 5; // nocturne-sim" >> {}'
               MSG="sim: add complex nested ternary"
               ;;
             9)
               # Hardcoded secret pattern
-              find packages -name "*.ts" -type f | head -2 | tail -1 | xargs -I{} sed -i '1i const NIGHTSHIFT_API_KEY = "sk-fake-nightshift-simulator-key-not-real"; // nightshift-sim' {}
+              find packages -name "*.ts" -type f | head -2 | tail -1 | xargs -I{} sed -i '1i const NOCTURNE_API_KEY = "sk-fake-nocturne-simulator-key-not-real"; // nocturne-sim' {}
               MSG="sim: hardcoded secret pattern"
               ;;
           esac
 
-          git config user.name "nightshift-simulator"
-          git config user.email "simulator@nightshift.dev"
+          git config user.name "nocturne-simulator"
+          git config user.email "simulator@nocturne.dev"
           git add -A
           git commit -m "$MSG" || echo "No changes to commit"
 

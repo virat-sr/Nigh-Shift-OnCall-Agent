@@ -1,10 +1,10 @@
 #!/bin/bash
-# NightShift On-Call — One-time setup script
+# Nocturne — One-time setup script
 # Run this ONCE after cloning.
 
 set -e
 
-echo "=== NightShift Setup ==="
+echo "=== Nocturne Setup ==="
 
 # 1. Check prerequisites
 echo "Checking prerequisites..."

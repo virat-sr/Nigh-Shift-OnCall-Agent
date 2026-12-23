@@ -54,7 +54,7 @@ export function loadState(): RunState {
   } catch {
     // No state file = fresh run
     const state: RunState = {
-      runId: `nightshift-${Date.now()}`,
+      runId: `nocturne-${Date.now()}`,
       startedAt: new Date().toISOString(),
       lastCheckpoint: new Date().toISOString(),
       targetRepo: config.githubRepo,

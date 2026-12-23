@@ -32,7 +32,7 @@ function assert(condition: boolean, msg: string) {
 // 1. Fresh state
 let state = loadState();
 assert(state.issues.length === 0, "Fresh state has empty issue queue");
-assert(state.runId.startsWith("nightshift-"), "Run ID generated");
+assert(state.runId.startsWith("nocturne-"), "Run ID generated");
 
 // 2. Add issues
 const testIssues: Issue[] = [

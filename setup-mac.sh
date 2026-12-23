@@ -1,9 +1,9 @@
 #!/bin/bash
-# NightShift On-Call — Mac Setup
+# Nocturne — Mac Setup
 # Run this ONCE after unzipping on your Mac.
 set -e
 
-echo "=== NightShift Mac Setup ==="
+echo "=== Nocturne Mac Setup ==="
 
 # 1. Prerequisites
 command -v node >/dev/null || { echo "❌ Node.js 22+ required. Install: brew install node"; exit 1; }

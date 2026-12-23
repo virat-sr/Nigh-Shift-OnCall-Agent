@@ -55,7 +55,7 @@ export const config = {
   // "diverse": prefer rules not attempted yet (good for demos); "severity": strict severity order
   // Publishing: push each fix to a branch, keep one draft PR per run, post the report there
   pushBranch: (env.PUSH_BRANCH ?? "true") !== "false",
-  branchPrefix: env.BRANCH_PREFIX ?? "nightshift/",
+  branchPrefix: env.BRANCH_PREFIX ?? "nocturne/",
   reportAt: env.REPORT_AT ?? "08:00", // local time; "" or "off" disables the scheduled publish
   issueOrder: env.ISSUE_ORDER ?? "diverse",
   quotaBackoffMs: Number(env.QUOTA_BACKOFF_MS ?? 900_000), // pause when every model is out of quota (+ jitter)

@@ -17,7 +17,7 @@ export function writeBasicReport(state: RunState): void {
   const pending = state.issues.filter(i => i.status === "pending");
   const ciFixed = fixed.filter(i => i.source === "ci_failure");
   const sonarFixed = fixed.filter(i => i.source === "sonarqube");
-  const report = `# NightShift Morning Report (live summary)
+  const report = `# Nocturne Morning Report (live summary)
 
 **Run:** ${state.runId}
 **Duration:** ${state.startedAt} → ${new Date().toISOString()}

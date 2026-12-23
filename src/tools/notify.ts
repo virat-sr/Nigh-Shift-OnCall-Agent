@@ -56,7 +56,7 @@ export function slackBlocks(d: ReportData): { text: string; blocks: unknown[] } 
   const c = d.counts;
   const commit = (sha?: string) => sha ? (d.repo ? `<https://github.com/${d.repo}/commit/${sha}|${sha}>` : `\`${sha}\``) : "";
   const blocks: unknown[] = [
-    { type: "header", text: { type: "plain_text", text: "🌙  NightShift morning report", emoji: true } },
+    { type: "header", text: { type: "plain_text", text: "🌙  Nocturne morning report", emoji: true } },
     { type: "context", elements: [{ type: "mrkdwn",
       text: `*${d.repo}*  ·  ${d.dateLabel}  ·  ran ${fmtDuration(d.activeMs)} unattended (${plural(d.sessions, "session")})` }] },
     { type: "section", text: { type: "mrkdwn",
@@ -92,8 +92,8 @@ export function slackBlocks(d: ReportData): { text: string; blocks: unknown[] } 
   if (d.pendingBySeverity.length) blocks.push({ type: "context", elements: [{ type: "mrkdwn",
     text: `*Backlog left:*  ${d.pendingBySeverity.map(p => `${sev(p.severity).emoji} ${p.count} ${sev(p.severity).label.toLowerCase()}`).join("   ")}` }] });
   blocks.push({ type: "divider" }, { type: "context", elements: [{ type: "mrkdwn",
-    text: "🤖  NightShift On-Call  ·  Omega agents plan and review, Tirion writes every fix  ·  nothing is pushed to `main`" }] });
-  return { text: `NightShift: ${headline(d)}`, blocks: blocks.slice(0, 50) };
+    text: "🤖  Nocturne  ·  Omega agents plan and review, Tirion writes every fix  ·  nothing is pushed to `main`" }] });
+  return { text: `Nocturne: ${headline(d)}`, blocks: blocks.slice(0, 50) };
 }
 
 async function sendSlack(d: ReportData): Promise<void> {
@@ -200,14 +200,14 @@ export function emailHtml(d: ReportData): string {
     `<span style="white-space:nowrap;margin-right:14px"><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${sev(p.severity).color};vertical-align:middle"></span>&nbsp;${p.count} ${sev(p.severity).label.toLowerCase()}</span>`).join("");
 
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light"><title>NightShift morning report</title></head>
+<meta name="color-scheme" content="light"><title>Nocturne morning report</title></head>
 <body style="margin:0;padding:0;background:#f2f4f7;font-family:${FONT};-webkit-font-smoothing:antialiased">
 <div style="display:none;max-height:0;overflow:hidden">${h(headline(d))}</div>
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f2f4f7"><tr><td align="center" style="padding:28px 12px">
 <table role="presentation" width="640" cellspacing="0" cellpadding="0" style="max-width:640px;width:100%;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #eaecf0">
 
   <tr><td style="background:#101828;background-image:linear-gradient(135deg,#1e1b4b,#101828);padding:28px 32px">
-    <div style="font-size:13px;color:#a5b4fc;font-weight:600;letter-spacing:.06em;text-transform:uppercase">🌙 NightShift On-Call</div>
+    <div style="font-size:13px;color:#a5b4fc;font-weight:600;letter-spacing:.06em;text-transform:uppercase">🌙 Nocturne</div>
     <div style="font-size:26px;color:#ffffff;font-weight:700;margin-top:6px;line-height:1.3">Good morning. Here's what happened overnight.</div>
     <div style="font-size:14px;color:#c7d2fe;margin-top:8px">${h(d.repo)} &nbsp;·&nbsp; ${h(d.dateLabel)} &nbsp;·&nbsp; ran ${fmtDuration(d.activeMs)} unattended</div>
   </td></tr>
@@ -229,7 +229,7 @@ export function emailHtml(d: ReportData): string {
 
   <tr><td style="padding:32px 32px 28px">
     <div style="border-top:1px solid #eaecf0;padding-top:18px;font-size:12px;color:#98a2b3;line-height:1.6">
-      Sent by NightShift On-Call. Omega agents plan and review; Tirion writes every fix; nothing is pushed to <code style="font-family:${MONO}">main</code>.${
+      Sent by Nocturne. Omega agents plan and review; Tirion writes every fix; nothing is pushed to <code style="font-family:${MONO}">main</code>.${
         d.branch ? ` Fixes are on <code style="font-family:${MONO}">${h(d.branch)}</code>.` : ""} The reporter agent's full write-up is attached.
     </div>
   </td></tr>
@@ -239,7 +239,7 @@ export function emailHtml(d: ReportData): string {
 export function emailText(d: ReportData): string {
   const c = d.counts;
   const lines = [
-    "NightShift morning report", `${d.repo} · ${d.dateLabel} · ran ${fmtDuration(d.activeMs)} unattended`, "",
+    "Nocturne morning report", `${d.repo} · ${d.dateLabel} · ran ${fmtDuration(d.activeMs)} unattended`, "",
     `Fixed ${c.fixed} · Skipped ${c.skipped} · Already resolved ${c.resolved} · Success ${c.successRate}% · Still to do ${c.pending}`,
     d.prUrl ? `Review the draft PR: ${d.prUrl}` : "", "",
     `WHAT GOT FIXED (${d.fixed.length})`, ...d.fixed.map(i => `- [${sev(i.severity).label}] ${i.message} (${i.rule}, ${i.file}${i.sha ? `, https://github.com/${d.repo}/commit/${i.sha}` : ""})`), "",
@@ -256,7 +256,7 @@ async function sendEmail(d: ReportData, fullReport: string): Promise<void> {
   });
   await transport.sendMail({
     from: env.MAIL_FROM ?? env.SMTP_USER, to: env.MAIL_TO,
-    subject: `🌙 NightShift: ${headline(d)}`,
+    subject: `🌙 Nocturne: ${headline(d)}`,
     text: emailText(d), html: emailHtml(d),
     attachments: fullReport ? [{ filename: "morning-report.md", content: fullReport, contentType: "text/markdown" }] : [],
   });

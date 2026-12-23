@@ -41,7 +41,7 @@ export default function App() {
 
   const goIssues = (f: Partial<IssueFilter>) => { setFilter({ status: "all", severity: "all", rule: "", q: "", ...f }); setTab("issues"); };
 
-  if (!ov) return <div className="boot">{err ? `Can't reach the dashboard API: ${err}` : "Loading NightShift…"}</div>;
+  if (!ov) return <div className="boot">{err ? `Can't reach the dashboard API: ${err}` : "Loading Nocturne…"}</div>;
 
   const s = ov.state;
   const issues = s?.issues ?? [];
@@ -87,10 +87,10 @@ export default function App() {
         <div className="brand">
           <span className="logo" aria-hidden>🌙</span>
           <div>
-            <h1>NightShift On-Call</h1>
+            <h1>Nocturne</h1>
             <div className="sub">
               <a href={`https://github.com/${ov.config.githubRepo}`} target="_blank" rel="noreferrer" className="mono">{ov.config.githubRepo}</a>
-              {s && <> · run <span className="mono">{s.runId.replace("nightshift-", "#")}</span></>}
+              {s && <> · run <span className="mono">{s.runId.replace(/^(nightshift|nocturne)-/, "#")}</span></>}
             </div>
           </div>
         </div>

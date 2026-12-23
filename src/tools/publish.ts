@@ -26,7 +26,7 @@ function gh(args: string[]): Promise<string> {
   });
 }
 
-/** Branch for this run, fixed when the run first pushes (e.g. nightshift/2026-12-22). */
+/** Branch for this run, fixed when the run first pushes (e.g. nocturne/2026-12-22). */
 function branchFor(state: RunState): string {
   if (!state.branch) state.branch = `${config.branchPrefix}${localDate(new Date(state.startedAt))}`;
   return state.branch;
@@ -60,10 +60,10 @@ async function ensurePR(state: RunState): Promise<void> {
   const existing = await gh(["pr", "list", "--repo", config.githubRepo, "--head", branch, "--state", "open", "--json", "url", "--jq", ".[0].url"]).catch(() => "");
   if (existing) { state.prUrl = existing; persist(state); return; }
   const url = await createPR({
-    title: `fix: NightShift overnight code-quality fixes (${branch.slice(config.branchPrefix.length)})`, // conventional-commit title; repos often validate PR titles
+    title: `fix: Nocturne overnight code-quality fixes (${branch.split("/").pop()})`, // conventional-commit title; repos often validate PR titles
     head: branch,
     body: [
-      "Fixes made overnight by **NightShift On-Call**: Omega agents plan and review, Tirion makes each change, one commit per SonarQube issue or CI failure.",
+      "Fixes made overnight by **Nocturne**: Omega agents plan and review, Tirion makes each change, one commit per SonarQube issue or CI failure.",
       "",
       "This is a **draft**: review the commits and drop any you don't want before merging. The morning report is posted as a comment.",
     ].join("\n"),

@@ -54,7 +54,7 @@ function sessionsSince(startedAt: string, running: boolean): { activeMs: number;
     if (line[0] !== "[") continue;
     const t = Date.parse(line.slice(1, 25));
     if (!Number.isFinite(t) || t < since) continue;
-    if (line.includes("=== NightShift On-Call Agent Starting")) s.push({ start: t, end: t });
+    if (/=== (NightShift On-Call|Nocturne) Agent Starting/.test(line)) s.push({ start: t, end: t });
     else if (s.length) s[s.length - 1].end = t;
   }
   if (running && s.length) s[s.length - 1].end = Date.now();

@@ -1,5 +1,5 @@
 /**
- * NightShift On-Call — Autonomous Overnight CI Guardian + Code Health Agent
+ * Nocturne — Autonomous Overnight CI Guardian + Code Health Agent
  *
  * Priority loop:
  *   HIGH: Check CI for failures → diagnose → fix via Tirion → validate → commit
@@ -268,7 +268,7 @@ async function publishIfDue(): Promise<void> {
 }
 
 async function main() {
-  log("INFO", "=== NightShift On-Call Agent Starting ===");
+  log("INFO", "=== Nocturne Agent Starting ===");
   log("INFO", `Target repo: ${config.githubRepo}`);
   log("INFO", `Cycle interval: ${config.cycleIntervalMs / 1000}s`);
 
@@ -378,7 +378,7 @@ async function main() {
     // ok
   }
 
-  log("INFO", "=== NightShift On-Call Agent Stopped ===");
+  log("INFO", "=== Nocturne Agent Stopped ===");
 }
 
 main().catch(err => {
