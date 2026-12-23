@@ -4,7 +4,7 @@ import { log } from "./logger.js";
 
 // --- Types ---
 
-export type IssueStatus = "pending" | "in_progress" | "fixed" | "skipped";
+export type IssueStatus = "pending" | "in_progress" | "fixed" | "skipped" | "resolved"; // resolved: an earlier fix already covered it
 export type IssueSource = "sonarqube" | "ci_failure" | "github_issue";
 
 export interface Issue {
@@ -18,6 +18,8 @@ export interface Issue {
   status: IssueStatus;
   fixedAt?: string;
   skipReason?: string;
+  commit?: string;      // commit that fixed it (or, when resolved, the earlier one that covered it)
+  solo?: boolean;       // a grouped fix including this issue failed: next time, try it alone
   prNumber?: number;
   headAtStart?: string; // target repo HEAD when work began; a newer commit after a crash means it finished
   step?: string;        // last saved step, e.g. "2/3 Tirion fixing"
@@ -89,6 +91,7 @@ export function getNextPending(state: RunState): Issue | undefined {
   const order = new Map(state.issues.map((i, idx) => [i.id, idx]));
   return [...open].sort((a, b) =>
     Number(b.status === "in_progress") - Number(a.status === "in_progress") // interrupted work first
+    || Number(a.solo ?? false) - Number(b.solo ?? false) // retries after a failed group go last
     || (diverse ? Number(attempted.has(a.rule)) - Number(attempted.has(b.rule)) : 0)
     || (SEVERITY_RANK[a.severity] ?? 9) - (SEVERITY_RANK[b.severity] ?? 9)
     || order.get(a.id)! - order.get(b.id)!
@@ -102,13 +105,29 @@ export function addIssues(state: RunState, issues: Issue[]): number {
   return newOnes.length;
 }
 
-export function markFixed(state: RunState, id: string): void {
+export function markFixed(state: RunState, id: string, commit?: string): void {
   const issue = state.issues.find(i => i.id === id);
   if (issue) {
     issue.status = "fixed";
     issue.fixedAt = new Date().toISOString();
+    if (commit) issue.commit = commit;
     state.unflushedFixes++;
   }
+}
+
+/** An earlier commit already covers this issue: not a new fix, and not a failure either. */
+export function markResolved(state: RunState, id: string, commit: string): void {
+  const issue = state.issues.find(i => i.id === id);
+  if (issue) {
+    issue.status = "resolved";
+    issue.commit = commit;
+    delete issue.skipReason;
+  }
+}
+
+/** Share of real attempts that ended in a fix. Resolved issues were never attempted, so they don't count. */
+export function successRate(fixed: number, skipped: number): number {
+  return fixed + skipped ? Math.round((fixed / (fixed + skipped)) * 100) : 0;
 }
 
 export function markSkipped(state: RunState, id: string, reason: string): void {

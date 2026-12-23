@@ -87,7 +87,7 @@ export function ProgressChart({ progress, startedAt, mode }: { progress: { t: nu
 export function RulesChart({ issues, mode, onPick }: { issues: Issue[]; mode: Mode; onPick: (rule: string) => void }) {
   const p = PALETTE[mode];
   const counts = new Map<string, number>();
-  for (const i of issues) if (i.rule && i.status !== "fixed") counts.set(i.rule, (counts.get(i.rule) ?? 0) + 1);
+  for (const i of issues) if (i.rule && i.status !== "fixed" && i.status !== "resolved") counts.set(i.rule, (counts.get(i.rule) ?? 0) + 1);
   const data = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([rule, n]) => ({ rule, n }));
   if (!data.length) return <Empty text="No open issues." />;
   return (

@@ -59,7 +59,7 @@ export function IssuesPanel({ ov, filter, setFilter }: {
 
   const rows = useMemo(() => {
     const q = filter.q.toLowerCase();
-    const order = (s: IssueStatus) => ({ in_progress: 0, fixed: 1, skipped: 2, pending: 3 })[s];
+    const order = (s: IssueStatus) => ({ in_progress: 0, fixed: 1, skipped: 2, resolved: 3, pending: 4 })[s];
     return issues
       .filter(i => filter.status === "all" || i.status === filter.status)
       .filter(i => filter.severity === "all" || i.severity === filter.severity)
@@ -79,7 +79,7 @@ export function IssuesPanel({ ov, filter, setFilter }: {
       </div>
       <div className="filters">
         <div className="seg" role="tablist" aria-label="Status filter">
-          {(["all", "fixed", "skipped", "pending"] as const).map(s => (
+          {(["all", "fixed", "skipped", "resolved", "pending"] as const).map(s => (
             <button key={s} className={filter.status === s ? "on" : ""} onClick={() => setFilter({ ...filter, status: s })}>
               {s === "all" ? "All" : STATUS_META[s].label} <span className="count">{counts(s)}</span>
             </button>
@@ -113,7 +113,7 @@ export function IssuesPanel({ ov, filter, setFilter }: {
 }
 
 function IssueRow({ i, ov, open, toggle }: { i: Issue; ov: Overview; open: boolean; toggle: () => void }) {
-  const commit = i.status === "fixed" ? commitForIssue(i, ov.commits) : undefined;
+  const commit = i.status === "fixed" || i.status === "resolved" ? commitForIssue(i, ov.commits) : undefined;
   const [showDiff, setShowDiff] = useState(false);
   const sonarKey = i.id.replace(/^sonar-/, "");
   const sonarUrl = `${ov.config.sonarBaseUrl}/project/issues?id=${ov.config.sonarProject}&open=${sonarKey}`;
@@ -137,7 +137,7 @@ function IssueRow({ i, ov, open, toggle }: { i: Issue; ov: Overview; open: boole
             {i.fixedAt && (<><dt>Fixed</dt><dd>{fmtTime(i.fixedAt)} <span className="muted">({relTime(i.fixedAt)})</span></dd></>)}
             {i.skipReason && (<><dt>Skip reason</dt><dd className="wrap">{i.skipReason}</dd></>)}
             {i.prNumber && (<><dt>Pull request</dt><dd><a href={`https://github.com/${ov.config.githubRepo}/pull/${i.prNumber}`} target="_blank" rel="noreferrer">#{i.prNumber} ↗</a></dd></>)}
-            {commit && (<><dt>Commit</dt><dd><span className="mono">{commit.short}</span> · {commit.subject} <span className="muted">(+{commit.insertions} −{commit.deletions})</span></dd></>)}
+            {commit && (<><dt>{i.status === "resolved" ? "Resolved by" : "Commit"}</dt><dd><span className="mono">{commit.short}</span> · {commit.subject} <span className="muted">(+{commit.insertions} −{commit.deletions})</span></dd></>)}
           </dl>
           <div className="actions">
             {i.source === "sonarqube" && <a className="btn" href={sonarUrl} target="_blank" rel="noreferrer">Open in SonarQube ↗</a>}

@@ -60,7 +60,7 @@ export function slackBlocks(d: ReportData): { text: string; blocks: unknown[] } 
     { type: "context", elements: [{ type: "mrkdwn",
       text: `*${d.repo}*  ·  ${d.dateLabel}  ·  ran ${fmtDuration(d.activeMs)} unattended (${plural(d.sessions, "session")})` }] },
     { type: "section", text: { type: "mrkdwn",
-      text: `*${plural(c.fixed, "issue")} fixed overnight.* ${c.skipped ? `${c.skipped} skipped for you to look at, ` : ""}${c.pending} still in the backlog.` } },
+      text: `*${plural(c.fixed, "issue")} fixed overnight.* ${c.skipped ? `${c.skipped} skipped for you to look at, ` : ""}${c.resolved ? `${c.resolved} already covered by an earlier fix, ` : ""}${c.pending} still in the backlog.` } },
     { type: "section", fields: [
       { type: "mrkdwn", text: `*✅  Fixed*\n${c.fixed}` },
       { type: "mrkdwn", text: `*⚠️  Skipped*\n${c.skipped}` },
@@ -214,7 +214,7 @@ export function emailHtml(d: ReportData): string {
 
   <tr><td style="padding:24px 26px 0">
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
-      <tr>${tile("Fixed", String(c.fixed), "committed by Tirion", "#067647")}${tile("Skipped", String(c.skipped), "need a human look", "#b54708")}${tile("Success rate", `${c.successRate}%`, `${c.fixed} of ${c.attempted} attempted`, "#4f46e5")}</tr>
+      <tr>${tile("Fixed", String(c.fixed), "committed by Tirion", "#067647")}${tile("Skipped", String(c.skipped), "need a human look", "#b54708")}${tile("Success rate", `${c.successRate}%`, `${c.fixed} of ${c.attempted} attempted${c.resolved ? `, ${c.resolved} already resolved` : ""}`, "#4f46e5")}</tr>
       <tr>${tile("Still to do", String(c.pending), "in the backlog", "#344054")}${tile("Active time", fmtDuration(d.activeMs), plural(d.sessions, "session"), "#344054")}${tile("CI failures", c.ciSeen ? `${c.ciFixed}/${c.ciSeen}` : "0", c.ciSeen ? "fixed / seen" : "none seen", "#344054")}</tr>
     </table>
   </td></tr>
@@ -240,7 +240,7 @@ export function emailText(d: ReportData): string {
   const c = d.counts;
   const lines = [
     "NightShift morning report", `${d.repo} · ${d.dateLabel} · ran ${fmtDuration(d.activeMs)} unattended`, "",
-    `Fixed ${c.fixed} · Skipped ${c.skipped} · Success ${c.successRate}% · Still to do ${c.pending}`,
+    `Fixed ${c.fixed} · Skipped ${c.skipped} · Already resolved ${c.resolved} · Success ${c.successRate}% · Still to do ${c.pending}`,
     d.prUrl ? `Review the draft PR: ${d.prUrl}` : "", "",
     `WHAT GOT FIXED (${d.fixed.length})`, ...d.fixed.map(i => `- [${sev(i.severity).label}] ${i.message} (${i.rule}, ${i.file}${i.sha ? `, https://github.com/${d.repo}/commit/${i.sha}` : ""})`), "",
     `NEEDS YOUR ATTENTION (${d.skipped.length})`, ...d.skipped.map(i => `- [${sev(i.severity).label}] ${i.rule} in ${i.file}: ${i.reason}`), "",

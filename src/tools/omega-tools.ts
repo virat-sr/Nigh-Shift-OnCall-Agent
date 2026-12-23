@@ -114,10 +114,10 @@ export const gitCommit = tool({
 
 export const gitDiff = tool({
   name: "git_diff",
-  description: "Show the current uncommitted changes in the target repo.",
+  description: "Show the current uncommitted changes in the target repo, line by line.",
   inputSchema: {},
   execute: async () => {
-    const diff = await gitInRepo(["diff", "--stat"]);
-    return json({ diff: diff || "No changes" });
+    const [files, diff] = await Promise.all([gitInRepo(["status", "--short"]), gitInRepo(["diff"])]);
+    return json({ files: files || "No changes", diff: diff.slice(0, 8000), truncated: diff.length > 8000 });
   },
 });

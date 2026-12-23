@@ -25,6 +25,7 @@ import { getSonarIssues, getSonarMetrics } from "./tools/sonarqube.js";
 import { watcherAgent } from "./agents/watcher.js";
 import { fixerAgent } from "./agents/fixer.js";
 import { generateReport, writeBasicReport } from "./report.js";
+import { changedLines, describeLines, groupFor, sweepResolved } from "./tools/resolve.js";
 import { pushFixes, publishReport, reportIsDue } from "./tools/publish.js";
 
 // --- Graceful shutdown ---
@@ -118,7 +119,7 @@ async function handleCIFailures(state: RunState): Promise<number> {
         // Same ground truth as backlog fixes: a new commit means fixed.
         const headAfter = await gitInRepo(["rev-parse", "HEAD"]);
         if (headAfter !== headBefore) {
-          markFixed(state, issueId);
+          markFixed(state, issueId, headAfter.slice(0, 7));
           log("FIX", `CI fix applied: ${issueId} (${headAfter.slice(0, 7)})`);
         } else {
           markSkipped(state, issueId, output.slice(0, 300) || "No commit was made");
@@ -180,17 +181,21 @@ async function killOrphanedTirion(): Promise<void> {
 }
 
 async function fixNextSonarIssue(state: RunState): Promise<boolean> {
+  if (await sweepResolved(state)) checkpoint(state);
   const issue = getNextPending(state);
   if (!issue) return false;
+  const group = groupFor(state, issue);
 
   issue.status = "in_progress";
   issue.headAtStart = await gitInRepo(["rev-parse", "HEAD"]);
   saveStep(state, issue, "1/3 claimed");  // a crash or kill from here on resumes this same issue
-  log("INFO", `Fixing: [${issue.severity}] ${issue.rule ?? "unknown"} in ${issue.file ?? "unknown"}:${issue.line ?? "?"} — ${issue.message.slice(0, 80)}`);
+  log("INFO", `Fixing: [${issue.severity}] ${issue.rule ?? "unknown"} in ${issue.file ?? "unknown"}:${issue.line ?? "?"} — ${issue.message.slice(0, 80)}${group.length > 1 ? ` (+${group.length - 1} more in this file)` : ""}`);
 
   try {
     const prompt = issue.rule
-      ? `Fix SonarQube issue ${issue.rule} in file ${issue.file} at line ${issue.line}: ${issue.message}`
+      ? `Fix SonarQube issue ${issue.rule} in file ${issue.file}: ${issue.message}\n` +
+        `${group.length > 1 ? `Fix all ${group.length} of these occurrences in one change` : "The flagged code"} ` +
+        `(line numbers may have shifted, so find the code itself):\n${await describeLines(group)}`
       : `Fix this issue: ${issue.message}`;
 
     resetTirionAttempts();
@@ -208,9 +213,15 @@ async function fixNextSonarIssue(state: RunState): Promise<boolean> {
       log("INFO", `Interrupted while fixing ${issue.id}; it stays in progress and resumes on the next start`);
     } else if (headAfter !== headBefore) {
       saveStep(state, issue, "3/3 committed");
-      markFixed(state, issue.id);
-      log("FIX", `Fixed: ${issue.id} (${headAfter.slice(0, 7)})`);
+      const sha = headAfter.slice(0, 7);
+      // The rest of the group counts only where Git shows the flagged line really changed.
+      const lines = group.length > 1 ? await changedLines(issue.file!) : new Set<number>();
+      for (const i of group.filter(i => i === issue || lines.has(i.line!))) {
+        markFixed(state, i.id, sha);
+        log("FIX", `Fixed: ${i.id} (${sha})`);
+      }
     } else {
+      for (const i of group) if (i !== issue) i.solo = true;
       markSkipped(state, issue.id, output.slice(0, 300) || "No commit was made");
       log("SKIP", `Skipped: ${issue.id} — ${output.slice(0, 100)}`);
     }
@@ -225,6 +236,7 @@ async function fixNextSonarIssue(state: RunState): Promise<boolean> {
       quotaBackoffUntil = Date.now() + pause;
       log("WARN", `All models are out of quota; ${issue.id} goes back in the queue. Pausing ${Math.round(pause / 60000)} min.`);
     } else {
+      for (const i of group) if (i !== issue) i.solo = true;
       markSkipped(state, issue.id, String(err));
       log("ERROR", `Fix error for ${issue.id}: ${err}`);
     }
@@ -269,7 +281,7 @@ async function main() {
     if (interrupted.headAtStart && head && head !== interrupted.headAtStart && interrupted.rule && subject.includes(interrupted.rule)) {
       // The fix was committed before the crash: count it, don't redo it.
       interrupted.step = "3/3 committed";
-      markFixed(state, interrupted.id);
+      markFixed(state, interrupted.id, head.slice(0, 7));
       checkpoint(state);
       log("FIX", `Fixed: ${interrupted.id} (${head.slice(0, 7)}) — commit was made before the crash, not redoing it`);
     } else {
@@ -328,8 +340,9 @@ async function main() {
     // Stats
     const fixed = state.issues.filter(i => i.status === "fixed").length;
     const skipped = state.issues.filter(i => i.status === "skipped").length;
+    const resolved = state.issues.filter(i => i.status === "resolved").length;
     const pending = state.issues.filter(i => i.status === "pending").length;
-    log("INFO", `Progress: ${fixed} fixed, ${skipped} skipped, ${pending} pending | unflushed: ${state.unflushedFixes}`);
+    log("INFO", `Progress: ${fixed} fixed, ${skipped} skipped, ${resolved} already resolved, ${pending} pending | unflushed: ${state.unflushedFixes}`);
     if (!publishing) writeBasicReport(state); // keeps morning-report.md current, even after a hard crash
     await pushFixes(state);  // new fix commits go to the run's branch and draft PR
 

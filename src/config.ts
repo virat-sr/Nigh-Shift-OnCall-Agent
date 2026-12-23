@@ -50,6 +50,7 @@ export const config = {
   cycleIntervalMs: Number(env.CYCLE_INTERVAL_MS ?? 180_000), // 3 min between cycles
   tirionTimeoutMs: Number(env.TIRION_TIMEOUT_MS ?? 300_000), // 5 min per fix
   maxTirionAttemptsPerIssue: Number(env.MAX_TIRION_ATTEMPTS ?? 2), // stop one hard issue eating the night
+  maxIssuesPerFix: Number(env.MAX_ISSUES_PER_FIX ?? 8), // same rule + same file go to Tirion as one job
   maxFixesPerPr: Number(env.MAX_FIXES_PER_PR ?? 5),
   // "diverse": prefer rules not attempted yet (good for demos); "severity": strict severity order
   // Publishing: push each fix to a branch, keep one draft PR per run, post the report there

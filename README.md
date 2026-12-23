@@ -148,7 +148,7 @@ Transient errors (per-minute 429s, overloads, empty replies) are retried on the 
 
 A live React dashboard for watching a run. It shows:
 - the issue being worked on right now
-- counts for fixed, skipped and pending issues, plus the success rate
+- counts for fixed, skipped, already resolved and pending issues, plus the success rate (fixed out of fixed + skipped; issues an earlier fix already covered are left out)
 - charts for backlog by severity, progress over time, and top open rules
 - SonarQube health, before and now
 - an expandable issue list with rule, file, skip reason, SonarQube and GitHub links, and the actual fix diff

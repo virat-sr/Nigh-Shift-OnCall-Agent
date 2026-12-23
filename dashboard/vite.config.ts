@@ -50,6 +50,7 @@ function runStats(logFile: string, startedAt: string | undefined) {
     else if (sessions.length) sessions[sessions.length - 1].end = t;
     if (/^(Fixed|CI fix applied):/.test(msg)) progress.push({ t, fixed: ++fixed, skipped });
     else if (/^(Skipped|CI fix skipped):|^Fix error for /.test(msg)) progress.push({ t, fixed, skipped: ++skipped });
+    else if (/^Already resolved: .*\(was skipped\)/.test(msg)) progress.push({ t, fixed, skipped: --skipped });
   }
   statsCache = { key, data: { sessions, progress } };
   return statsCache.data;

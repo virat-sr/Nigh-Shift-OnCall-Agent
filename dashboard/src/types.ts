@@ -1,4 +1,4 @@
-export type IssueStatus = "pending" | "in_progress" | "fixed" | "skipped";
+export type IssueStatus = "pending" | "in_progress" | "fixed" | "skipped" | "resolved";
 
 export interface Issue {
   id: string;
@@ -11,6 +11,7 @@ export interface Issue {
   status: IssueStatus;
   fixedAt?: string;
   skipReason?: string;
+  commit?: string;
   prNumber?: number;
 }
 
@@ -72,6 +73,7 @@ export const SEVERITIES = ["BLOCKER", "CRITICAL", "MAJOR", "MINOR", "INFO"] as c
 export const STATUS_META: Record<IssueStatus, { label: string; icon: string; cls: string }> = {
   fixed: { label: "Fixed", icon: "✓", cls: "st-fixed" },
   skipped: { label: "Skipped", icon: "⤼", cls: "st-skipped" },
+  resolved: { label: "Already resolved", icon: "≡", cls: "st-resolved" },
   pending: { label: "Pending", icon: "○", cls: "st-pending" },
   in_progress: { label: "In progress", icon: "◐", cls: "st-progress" },
 };
@@ -99,6 +101,7 @@ export function fmtTime(iso?: string | null): string {
 
 /** Agent commit subjects look like `fix(<rule>): <sonar message>` */
 export function commitForIssue(issue: Issue, commits: Commit[]): Commit | undefined {
+  if (issue.commit) return commits.find(c => c.sha.startsWith(issue.commit!));
   if (!issue.rule) return undefined;
   return commits.find(c => c.subject.startsWith(`fix(${issue.rule})`) && c.subject.includes(issue.message.slice(0, 40)))
     ?? commits.find(c => c.subject.startsWith(`fix(${issue.rule})`));

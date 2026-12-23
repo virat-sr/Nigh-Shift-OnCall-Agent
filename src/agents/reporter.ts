@@ -12,7 +12,7 @@ export const reporterAgent = agent({
 You will receive the run state as input (JSON with issues and their statuses).
 
 Your report should include:
-1. **Summary line**: "NightShift Report: X issues fixed, Y skipped, Z remaining"
+1. **Summary line**: "NightShift Report: X issues fixed, Y skipped, Z remaining", then the success rate. Mention issues already resolved by an earlier fix separately: they are neither fixes nor failures
 2. **CI Failures Handled**: list any CI failures that were detected and fixed
 3. **Code Quality Fixes**: list SonarQube issues that were fixed (grouped by severity)
 4. **Skipped Issues**: list issues the agent couldn't fix, with reasons

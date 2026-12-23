@@ -48,6 +48,7 @@ export default function App() {
   const n = {
     fixed: issues.filter(i => i.status === "fixed").length,
     skipped: issues.filter(i => i.status === "skipped").length,
+    resolved: issues.filter(i => i.status === "resolved").length,
     pending: issues.filter(i => i.status === "pending" || i.status === "in_progress").length,
     ci: issues.filter(i => i.source === "ci_failure").length,
     ciFixed: issues.filter(i => i.source === "ci_failure" && i.status === "fixed").length,
@@ -148,6 +149,7 @@ export default function App() {
             <section className="kpis">
               <Kpi label="Fixed" value={n.fixed} tone="good" icon="✓" hint="Issues Tirion fixed and committed" onClick={() => goIssues({ status: "fixed" })} />
               <Kpi label="Skipped" value={n.skipped} tone="warn" icon="⤼" hint="Attempted but not fixable safely" onClick={() => goIssues({ status: "skipped" })} />
+              <Kpi label="Already resolved" value={n.resolved} icon="≡" hint="Covered by an earlier fix; not in the success rate" onClick={() => goIssues({ status: "resolved" })} />
               <Kpi label="Pending" value={n.pending} icon="○" hint="Still in the backlog" onClick={() => goIssues({ status: "pending" })} />
               <Kpi label="Success rate" value={successRate === null ? "—" : `${successRate}%`} icon="◎" hint={`${n.fixed} of ${attempted} attempted`} />
               <Kpi label="Runtime" value={runtimeLabel} icon="⏱" hint={`active over ${sessions} session${sessions === 1 ? "" : "s"} · run started ${fmtHM(wallMs)} ago`} />

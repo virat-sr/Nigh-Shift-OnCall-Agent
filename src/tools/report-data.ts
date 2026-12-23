@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { config } from "../config.js";
 import { gitInRepo } from "./github.js";
 import { getSonarMetrics } from "./sonarqube.js";
-import type { Issue, RunState } from "./state.js";
+import { successRate, type Issue, type RunState } from "./state.js";
 
 /** Everything the Slack and email layouts show, computed from state, git and run.log (no LLM). */
 export interface ReportData {
@@ -11,7 +11,7 @@ export interface ReportData {
   startedAt: string;
   activeMs: number;
   sessions: number;
-  counts: { fixed: number; skipped: number; pending: number; attempted: number; successRate: number; ciFixed: number; ciSeen: number };
+  counts: { fixed: number; skipped: number; resolved: number; pending: number; attempted: number; successRate: number; ciFixed: number; ciSeen: number };
   fixed: Item[];
   skipped: Item[];
   pendingBySeverity: { severity: string; count: number }[];
@@ -77,12 +77,14 @@ export async function buildReportData(state: RunState, opts: { running?: boolean
   const pending = state.issues.filter(i => i.status === "pending" || i.status === "in_progress");
 
   // Match fix commits to issues by rule ("fix(<rule>): …"), oldest first.
+  // Newer fixes record their commit; only older ones need matching.
+  const claimed = new Set(fixedIssues.map(i => i.commit).filter(Boolean));
   const commitsByRule = new Map<string, string[]>();
   try {
     const lines = (await gitInRepo(["log", "--reverse", "--format=%h %s", "origin/main..HEAD"])).split("\n");
     for (const l of lines) {
       const m = /^(\w+) fix\(([^)]+)\)/.exec(l);
-      if (m) commitsByRule.set(m[2], [...(commitsByRule.get(m[2]) ?? []), m[1]]);
+      if (m && !claimed.has(m[1].slice(0, 7))) commitsByRule.set(m[2], [...(commitsByRule.get(m[2]) ?? []), m[1]]);
     }
   } catch { /* no git: items just have no sha */ }
   const item = (i: Issue): Item => ({
@@ -90,7 +92,7 @@ export async function buildReportData(state: RunState, opts: { running?: boolean
     message: i.message.replace(/\s+/g, " ").slice(0, 140),
   });
   const fixed = [...fixedIssues].sort((a, b) => (a.fixedAt ?? "").localeCompare(b.fixedAt ?? ""))
-    .map(i => ({ ...item(i), sha: i.rule ? commitsByRule.get(i.rule)?.shift() : undefined, _i: i }))
+    .map(i => ({ ...item(i), sha: i.commit ?? (i.rule ? commitsByRule.get(i.rule)?.shift() : undefined), _i: i }))
     .sort((a, b) => rank(a.severity) - rank(b.severity))
     .map(({ _i, ...rest }) => rest);
   const skipped = skippedIssues.map(i => ({ ...item(i), reason: cleanReason(i.skipReason) }));
@@ -115,8 +117,8 @@ export async function buildReportData(state: RunState, opts: { running?: boolean
     startedAt: state.startedAt,
     activeMs, sessions,
     counts: {
-      fixed: fixed.length, skipped: skipped.length, pending: pending.length, attempted,
-      successRate: attempted ? Math.round((fixed.length / attempted) * 100) : 0,
+      fixed: fixed.length, skipped: skipped.length, resolved: by("resolved").length, pending: pending.length, attempted,
+      successRate: successRate(fixed.length, skipped.length),
       ciFixed: ci.filter(i => i.status === "fixed").length, ciSeen: ci.length,
     },
     fixed, skipped,

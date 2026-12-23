@@ -72,6 +72,22 @@ assert(nextAfterResume?.id === "test-3", "After resume, next pending is test-3 (
 const dupeAdded = addIssues(resumed, [testIssues[0]]);
 assert(dupeAdded === 0, "Duplicate issue not re-added");
 
+// 8. Already-resolved issues and grouping
+const { markResolved, successRate } = await import("./tools/state.js");
+const { parseChangedLines, groupFor } = await import("./tools/resolve.js");
+const lines = parseChangedLines("@@ -5 +5 @@ x\n@@ -10,2 +10,3 @@\n@@ -20,0 +22,4 @@\n");
+assert([5, 10, 11].every(n => lines.has(n)) && lines.size === 3, "Changed lines parsed; pure insertions change none");
+const mk = (id: string, file: string, line: number): Issue =>
+  ({ id, source: "sonarqube", rule: "sh:1", file, line, message: "m", severity: "MAJOR", status: "pending" });
+addIssues(resumed, [mk("g1", "a.sh", 1), mk("g2", "a.sh", 2), mk("g3", "b.sh", 1)]);
+const byId = (id: string) => resumed.issues.find(i => i.id === id)!;
+assert(groupFor(resumed, byId("g1")).map(i => i.id).join() === "g1,g2", "Same rule and file are grouped");
+byId("g2").solo = true;
+assert(groupFor(resumed, byId("g1")).length === 1, "Issues from a failed group are retried alone");
+markResolved(resumed, "g2", "abc1234");
+assert(byId("g2").status === "resolved" && getNextPending(resumed)?.id !== "g2", "Resolved issues are not picked up again");
+assert(successRate(31, 28) === 53 && successRate(0, 0) === 0, "Success rate counts only real attempts");
+
 // Clean up
 for (const f of ["test-state.json", "test-run.log"]) {
   try { unlinkSync(f); } catch {}

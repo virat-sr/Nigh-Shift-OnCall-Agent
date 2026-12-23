@@ -2,7 +2,7 @@ import { writeFileSync } from "node:fs";
 import { runAgentWithFallback } from "./tools/run-agent.js";
 import { reporterAgent } from "./agents/reporter.js";
 import { log } from "./tools/logger.js";
-import type { RunState } from "./tools/state.js";
+import { successRate, type RunState } from "./tools/state.js";
 
 function textOf(content: unknown): string {
   if (typeof content === "string") return content;
@@ -25,6 +25,7 @@ export function writeBasicReport(state: RunState): void {
 ## Summary
 - **Fixed:** ${fixed.length} issues
 - **Skipped:** ${skipped.length} issues
+- **Already resolved by an earlier fix:** ${state.issues.filter(i => i.status === "resolved").length} issues
 - **Remaining:** ${pending.length} issues
 
 ### CI Failures Handled: ${ciFixed.length}
@@ -56,8 +57,10 @@ export async function generateReport(state: RunState): Promise<void> {
     ciFailuresFixed: ciFixed.length,
     sonarIssuesFixed: sonarFixed.length,
     metricsBefore: state.metrics.before,
-    metricsNote: "Fixes are local commits that have not been pushed, so SonarQube has not re-scanned them: unchanged metrics are expected, not a sign the fixes failed.",
+    metricsNote: "Fixes are pushed to a draft PR branch. These metrics are for main, so they stay the same until the PR is merged; that is expected. Do not say the fixes are unpushed.",
     fixedIssues: fixed.map(i => ({ rule: i.rule, severity: i.severity, file: i.file, line: i.line, message: i.message.slice(0, 120), fixedAt: i.fixedAt })),
+    alreadyResolvedCount: state.issues.filter(i => i.status === "resolved").length,
+    successRatePercent: successRate(fixed.length, skipped.length),
     skippedIssues: skipped.map(i => ({ rule: i.rule, severity: i.severity, file: i.file, reason: (i.skipReason ?? "unknown").slice(0, 200) })),
     rulesAttempted: [...new Set([...fixed, ...skipped].map(i => i.rule))].length,
     pendingBySeverity: pending.reduce<Record<string, number>>((acc, i) => { acc[i.severity] = (acc[i.severity] ?? 0) + 1; return acc; }, {}),
