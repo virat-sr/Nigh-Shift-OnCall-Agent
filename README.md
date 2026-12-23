@@ -11,6 +11,7 @@
 - [How it works](#how-it-works)
 - [Architecture](#architecture)
 - [One cycle, step by step](#one-cycle-step-by-step)
+- [How state.json works](#how-statejson-works)
 - [Safety rails](#safety-rails)
 - [Models and free-tier fallbacks](#models-and-free-tier-fallbacks)
 - [Dashboard](#dashboard)
@@ -140,6 +141,44 @@ sequenceDiagram
 ```
 
 Kill it at any moment (`Ctrl+C` or `kill -9`) and restart: it resumes from the next pending issue and never repeats finished work.
+
+## How state.json works
+
+`state.json` is the agent's memory. It is saved at every step, so a crash loses at most the one fix in progress.
+
+### What's in it
+
+| Field | What it's for |
+|---|---|
+| `runId`, `startedAt` | Identify the run. They stay the same across restarts, so it counts as one run. |
+| `issues[]` | The whole to-do list (300+ entries in the current run): SonarQube issues plus CI failures |
+| `lastCheckpoint` | When the file was last saved |
+| `ciCheckedAt` | Where to continue looking for CI failures |
+| `branch`, `prUrl`, `lastPushedSha` | Where fixes go, and the last commit pushed |
+| `reportPublishedOn` | Stops the scheduled morning report from being sent twice in a day |
+| `metrics.before` | SonarQube's numbers at the start of the run |
+
+Each SonarQube issue has its rule, file, line, message and severity (a CI failure has just a message and severity), plus these fields as work happens:
+
+| Field | Meaning |
+|---|---|
+| `status` | Where the issue is now (see the next table) |
+| `step` | Last saved step: `1/3 claimed`, `2/3 Tirion fixing`, `3/3 committed` |
+| `headAtStart` | The Git commit before work began. This is how a restart knows whether the fix landed. |
+| `commit` | The commit that fixed it, or the earlier one that already covered it |
+| `skipReason` | Why it was skipped |
+
+### The five statuses
+
+| Status | Meaning | In the success rate? |
+|---|---|---|
+| `pending` | Waiting | No |
+| `in_progress` | Being fixed now, or interrupted by a crash | No |
+| `fixed` | Git has a new commit for it | Yes, as a success |
+| `skipped` | Tried, no good fix; or reversed in human review | Yes, as a failure |
+| `resolved` | An earlier fix already covered it, so it needs no fix of its own | No |
+
+For what happens on a restart, see **Crash and resume** under [Running it](#running-it).
 
 ## Safety rails
 
