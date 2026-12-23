@@ -61,9 +61,14 @@ flowchart LR
     REPO[("Target repo clone<br/>formbricks fork")]
     DASH["🖥 Dashboard<br/>React + Vite :5174"]
     REPORT["morning-report.md"]
+    subgraph DELIVER["Morning delivery (REPORT_AT)"]
+        SLACK["💬 Slack<br/>bot or webhook"]
+        MAIL["✉️ Email<br/>SMTP"]
+        PRC["📝 Draft PR comment"]
+    end
 
     LOOP --> W & F
-    LOOP -- "on exit" --> R
+    LOOP -- "at REPORT_AT and on exit" --> R
     W & F & R --> TOOLS
     W & F & R -. "model calls" .-> LLM
     TOOLS -- "gh run list / logs" --> GH
@@ -75,6 +80,7 @@ flowchart LR
     LOOP -- "after every action" --> STATE
     LOOP --> LOG
     R --> REPORT
+    REPORT -- "at REPORT_AT" --> SLACK & MAIL & PRC
     DASH -- "reads" --> STATE & LOG & REPO & REPORT
     DASH -- "live metrics" --> SQ
 ```
