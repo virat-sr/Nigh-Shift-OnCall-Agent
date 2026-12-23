@@ -51,6 +51,12 @@ function runStats(logFile: string, startedAt: string | undefined) {
     if (/^(Fixed|CI fix applied):/.test(msg)) progress.push({ t, fixed: ++fixed, skipped });
     else if (/^(Skipped|CI fix skipped):|^Fix error for /.test(msg)) progress.push({ t, fixed, skipped: ++skipped });
     else if (/^Already resolved: .*\(was skipped\)/.test(msg)) progress.push({ t, fixed, skipped: --skipped });
+    // The agent's own totals come from state.json, so they include what the log events miss, such as fixes reversed in review
+    const total = /^Progress: (\d+) fixed, (\d+) skipped/.exec(msg);
+    if (total && (Number(total[1]) !== fixed || Number(total[2]) !== skipped)) {
+      fixed = Number(total[1]); skipped = Number(total[2]);
+      progress.push({ t, fixed, skipped });
+    }
   }
   statsCache = { key, data: { sessions, progress } };
   return statsCache.data;
