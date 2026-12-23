@@ -299,7 +299,7 @@ Review the night's work in the dashboard's **Commits** tab, or with `git log ori
 
 ### Unattended run log
 
-- [`runs/2026-12-22-to-23-full-run.log`](runs/2026-12-22-to-23-full-run.log): the full timestamped log, 8h 55m of agent work over 18 sessions.
+- [`runs/2026-12-22-to-23-full-run.log`](runs/2026-12-22-to-23-full-run.log): the full timestamped log, 9h 00m of agent work over 18 sessions.
 - [`runs/2026-12-23-unattended-run.log`](runs/2026-12-23-unattended-run.log): one continuous session.
 - [`runs/README.md`](runs/README.md): every session with its start, end, cycles and commits.
 
