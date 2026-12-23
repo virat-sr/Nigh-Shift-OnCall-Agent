@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
+import { LineCounter, parseDocument } from "yaml";
 import { config } from "../config.js";
 import { log } from "./logger.js";
 
@@ -19,11 +20,11 @@ const GH_BIN = resolveBin("gh");
 const GIT_BIN = resolveBin("git");
 
 /** Run a gh CLI command and return stdout */
-function gh(args: string[]): Promise<string> {
+function gh(args: string[], quiet = false): Promise<string> {
   return new Promise((resolve, reject) => {
-    execFile(GH_BIN, args, { timeout: 30_000, env: childEnv }, (err, stdout, stderr) => {
+    execFile(GH_BIN, args, { timeout: 30_000, env: childEnv, maxBuffer: 50 * 1024 * 1024 }, (err, stdout, stderr) => {
       if (err) {
-        log("ERROR", `gh ${args.join(" ")}: ${stderr || err.message}`);
+        if (!quiet) log("ERROR", `gh ${args.join(" ")}: ${stderr || err.message}`);
         reject(new Error(stderr || err.message));
         return;
       }
@@ -75,22 +76,63 @@ export async function getFailedRuns(since?: string): Promise<CIRun[]> {
   }
 }
 
-/** Get logs from a specific workflow run */
+/** YAML errors in one workflow file, as "path line N: message" plus the offending line. */
+export function yamlErrors(path: string, text: string): string[] {
+  const lineCounter = new LineCounter();
+  return parseDocument(text, { lineCounter, prettyErrors: false }).errors.map(e => {
+    const { line } = lineCounter.linePos(e.pos[0]);
+    return `${path} line ${line}: ${e.message}\n    ${text.split("\n")[line - 1]?.trim() ?? ""}`;
+  });
+}
+
+/** Check every workflow file as it was at `ref` in the target repo. */
+async function workflowErrors(ref: string): Promise<string[]> {
+  const files = (await gitInRepo(["ls-tree", "-r", "--name-only", ref, "--", ".github/workflows", ".github/actions"]))
+    .split("\n").filter(f => /\.ya?ml$/.test(f));
+  const found = await Promise.all(files.map(async f => yamlErrors(f, await gitInRepo(["show", `${ref}:${f}`]))));
+  return found.flat();
+}
+
+/** A run with no jobs has no log: GitHub rejected the workflow before starting it. Find out why. */
+async function explainStartupFailure(sha: string): Promise<string> {
+  const intro = "No job started, so there is no log: GitHub could not load a workflow file (it may be one that the failed workflow calls).";
+  const then = await workflowErrors(sha);
+  if (!then.length) return `${intro} Every workflow file is valid YAML at ${sha.slice(0, 7)}, so check the inputs, permissions and called workflows instead.`;
+  const now = await workflowErrors("HEAD");
+  if (!now.length) return `${intro} The cause was:\n${then.join("\n")}\nThis is ALREADY FIXED on the current branch. Do not report this run as a failure.`;
+  return `${intro} Exact cause, still present:\n${now.join("\n")}\nInclude this file, line and code in the diagnosis.`;
+}
+
+/** Keep what explains a failure: the lines leading up to each ##[error], not the setup noise at the top. */
+export function errorExcerpt(raw: string, max = 5000): string {
+  const lines = raw.split("\n").map(l => l.replace(/\x1b\[[0-9;]*m/g, "").replace(/\d{4}-\d\d-\d\dT[\d:.]+Z /, ""));
+  const errors = lines.flatMap((l, n) => l.includes("##[error]") ? [n] : []);
+  if (!errors.length) return lines.join("\n").slice(-max);
+  const keep = new Set<number>();
+  for (const context of [0, 5, 15, 30]) { // widen the context for as long as it fits
+    const next = new Set(errors.flatMap(n => Array.from({ length: context + 1 }, (_, k) => n - k)).filter(n => n >= 0));
+    if ([...next].reduce((sum, n) => sum + lines[n].length + 1, 0) > max) break;
+    next.forEach(n => keep.add(n));
+  }
+  return (keep.size ? [...keep].sort((x, y) => x - y).map(n => lines[n]) : errors.map(n => lines[n])).join("\n").slice(0, max);
+}
+
+/** Why a workflow run failed: the relevant part of its log, or the cause when no job ever started. */
 export async function getRunLogs(runId: number): Promise<string> {
+  const repo = config.githubRepo;
   try {
-    // gh run view gives a summary with failure details
-    return await gh([
-      "run", "view", String(runId),
-      "--repo", config.githubRepo,
-      "--log-failed",
+    const [sha, jobs] = await Promise.all([
+      gh(["api", `repos/${repo}/actions/runs/${runId}`, "--jq", ".head_sha"]),
+      gh(["api", `repos/${repo}/actions/runs/${runId}/jobs`, "--jq", ".total_count"]),
     ]);
-  } catch (e) {
-    // Fallback to basic view
+    if (jobs === "0") {
+      log("INFO", `CI run ${runId} never started a job: checking the workflow files instead of its log`);
+      return await explainStartupFailure(sha);
+    }
+    return errorExcerpt(await gh(["run", "view", String(runId), "--repo", repo, "--log-failed"], true));
+  } catch {
     try {
-      return await gh([
-        "run", "view", String(runId),
-        "--repo", config.githubRepo,
-      ]);
+      return await gh(["run", "view", String(runId), "--repo", repo]);
     } catch {
       return `Could not fetch logs for run ${runId}`;
     }

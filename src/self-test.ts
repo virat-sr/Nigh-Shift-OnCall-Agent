@@ -88,6 +88,13 @@ markResolved(resumed, "g2", "abc1234");
 assert(byId("g2").status === "resolved" && getNextPending(resumed)?.id !== "g2", "Resolved issues are not picked up again");
 assert(successRate(31, 28) === 53 && successRate(0, 0) === 0, "Success rate counts only real attempts");
 
+// 9. CI diagnosis
+const { yamlErrors, errorExcerpt } = await import("./tools/github.js");
+const bad = yamlErrors("ci.yml", "jobs:\n  a:\n    run: pip install --only-binary :all: x==1\n");
+assert(bad.length > 0 && bad[0].startsWith("ci.yml line 3"), "Broken workflow YAML is located by file and line");
+assert(yamlErrors("ci.yml", "jobs:\n  a:\n    run: 'pip install --only-binary :all: x==1'\n").length === 0, "Quoted version is valid");
+assert(errorExcerpt(`${"setup noise\n".repeat(2000)}the real reason\n##[error]exit 1\ncleanup`).includes("the real reason"), "Log excerpt keeps the lines before the error");
+
 // Clean up
 for (const f of ["test-state.json", "test-run.log"]) {
   try { unlinkSync(f); } catch {}

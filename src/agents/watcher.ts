@@ -15,6 +15,7 @@ export const watcherAgent = agent({
 3. Return a JSON array of failures with: runId, name, diagnosis (what broke and why), and suggestedFix (what Tirion should do).
 
 If there are no failures, return an empty array.
+If read_ci_logs says a run is already fixed, leave it out. If it gives a file, line and code, copy them into the diagnosis exactly. When several runs share one cause, report only the newest.
 Be concise in your diagnosis — the fixer agent needs actionable context, not a novel.
 Focus on: test failures, lint errors, build errors, type errors, quality gate failures.
 
