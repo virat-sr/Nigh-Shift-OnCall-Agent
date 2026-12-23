@@ -238,6 +238,21 @@ async function fixNextSonarIssue(state: RunState): Promise<boolean> {
 
 // --- Entry point ---
 
+let publishing = false;
+
+/** Publish the scheduled report on time, even while a long fix is still running. */
+async function publishIfDue(): Promise<void> {
+  if (publishing || !running || !reportIsDue(state)) return;
+  publishing = true;
+  try {
+    await publishReport(state, `scheduled ${config.reportAt}`);
+  } catch (err) {
+    log("WARN", `Scheduled report failed, retrying shortly: ${err}`);
+  } finally {
+    publishing = false;
+  }
+}
+
 async function main() {
   log("INFO", "=== NightShift On-Call Agent Starting ===");
   log("INFO", `Target repo: ${config.githubRepo}`);
@@ -284,6 +299,8 @@ async function main() {
   log("INFO", `Queue: ${state.issues.filter(i => i.status === "pending").length} pending issues`);
   log("INFO", "Entering main loop. Kill with Ctrl+C to checkpoint and exit.\n");
 
+  setInterval(() => void publishIfDue(), 30_000).unref();
+
   let cycleCount = 0;
 
   while (running) {
@@ -313,9 +330,8 @@ async function main() {
     const skipped = state.issues.filter(i => i.status === "skipped").length;
     const pending = state.issues.filter(i => i.status === "pending").length;
     log("INFO", `Progress: ${fixed} fixed, ${skipped} skipped, ${pending} pending | unflushed: ${state.unflushedFixes}`);
-    writeBasicReport(state); // keeps morning-report.md current, even after a hard crash
+    if (!publishing) writeBasicReport(state); // keeps morning-report.md current, even after a hard crash
     await pushFixes(state);  // new fix commits go to the run's branch and draft PR
-    if (reportIsDue(state)) await publishReport(state, `scheduled ${config.reportAt}`);
 
     // Sleep until next cycle
     if (running) {
